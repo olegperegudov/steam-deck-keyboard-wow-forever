@@ -77,9 +77,13 @@ Typing `/2` or `/p` at the start of the line does the same.
 
 Someone wrote to you, you clicked their name, and the game opened a whisper to them. The keyboard does not know that. It still shows your last channel, say Raid, and would put `/raid` in front of your answer.
 
-1. Click the name in the game chat and open the keyboard.
-2. **Touch the channel label with the ✕.** The label goes away.
-3. Type your answer and press Enter. It goes into the whisper as it is, with nothing in front.
+![The five steps below, one after another, on the real keyboard over a drawn game chat](docs/pictures/whisper.gif)
+
+1. Click the name in the game chat. The game opens a whisper.
+2. Open the keyboard with Steam + X. It still shows your last channel.
+3. **Touch the channel label with the ✕.** The label goes away.
+4. Type your answer.
+5. Press Enter. It goes into the whisper as it is, with nothing in front.
 
 The ✕ works for one line, then your channel comes back. In the history such lines are marked `<direct>`. You can also skip the click: start with `/r` to answer the last whisper, or `/w name`.
 
@@ -136,7 +140,7 @@ What changed is in [CHANGELOG.md](CHANGELOG.md). To update, ask your agent, or i
 
 ## Something wrong, or missing?
 
-[Open an issue](https://github.com/olegperegudov/steam-deck-keyboard-wow-forever/issues/new) and write three things:
+[Open an issue](https://github.com/olegperegudov/steam-deck-keyboard-wow-forever/issues/new?template=bug_report.md) and write three things:
 
 1. **What I did:** the language, the app or game, and what I typed or swiped.
 2. **What I wanted to get.**
