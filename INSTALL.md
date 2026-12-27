@@ -174,7 +174,7 @@ Then press the globe key and swipe two or three words in every language you inst
 
 ## Tell us
 
-Still broken, or a letter comes out wrong? [Open an issue](https://github.com/olegperegudov/steam-deck-keyboard-wow-forever/issues/new) and write three things:
+Still broken, or a letter comes out wrong? [Open an issue](https://github.com/olegperegudov/steam-deck-keyboard-wow-forever/issues/new?template=bug_report.md) and write three things:
 
 1. **What I did:** the language, the app or game, and what I typed or swiped.
 2. **What I wanted to get.**
