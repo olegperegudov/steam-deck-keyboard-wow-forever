@@ -1,0 +1,44 @@
+# A tag v1.2.3 becomes a release: the zip, its checksum, the installer and the changelog section of that version.
+# Tags are made by scripts/release.sh.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: plugin
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: plugin/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - name: The tag, package.json and the changelog agree
+        run: |
+          test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+          node ../scripts/changelog.mjs "${GITHUB_REF_NAME#v}" > ../notes.md
+      - name: Build the zip from the tested files
+        run: pnpm run package
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/steam-deck-keyboard.zip out/steam-deck-keyboard.zip.sha256 ../install.sh \
+            --title "$GITHUB_REF_NAME" --notes-file ../notes.md --verify-tag

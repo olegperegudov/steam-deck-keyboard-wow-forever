@@ -1,0 +1,58 @@
+CleverKeys language pack: Portuguese (pt) -- langpack-pt.zip
+https://github.com/tribixbite/CleverKeys
+
+Pack licence: GPL-3.0-only
+  https://www.gnu.org/licenses/gpl-3.0.html
+
+The word list in this pack (dictionary.bin, unigrams.txt and, where present,
+prefix_boost.bin, which is computed from the same list) is an adaptation of
+the third-party data credited below.
+
+========================================================================
+Third-party data
+========================================================================
+
+wordfreq -- Robyn Speer et al.
+  https://github.com/rspeer/wordfreq
+  Data licence: Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)
+  https://creativecommons.org/licenses/by-sa/4.0/
+  (wordfreq's code is Apache-2.0; no wordfreq code is included in this pack.)
+
+  wordfreq's frequencies combine, among others:
+  - SUBTLEX word lists (SUBTLEX-US, -UK, -CH, -DE, -NL) created by Marc
+    Brysbaert et al., http://crr.ugent.be/programs-data/subtitle-frequencies
+    -- SUBTLEX is freely available data; its authors must be credited.
+  - OPUS OpenSubtitles 2018 (http://opus.nlpl.eu/OpenSubtitles.php), whose data
+    originates from OpenSubtitles.org (http://www.opensubtitles.org/).
+    P. Lison and J. Tiedemann (2016). OpenSubtitles2016: Extracting Large
+    Parallel Corpora from Movie and TV Subtitles. LREC 2016.
+  - Google Books Ngram Viewer data, http://books.google.com/ngrams
+  - Wikipedia (http://www.wikipedia.org), the Leeds Internet Corpus and
+    ParaCrawl, under Creative Commons licences.
+
+AOSP LatinIME dictionaries -- The Android Open Source Project
+  https://android.googlesource.com/platform/packages/inputmethods/LatinIME/
+  Licence: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+  Used at build time as an inclusion oracle: a word's presence in the AOSP
+  list helped decide whether it was kept. No AOSP frequencies are included.
+
+========================================================================
+Changes
+========================================================================
+Modified: converted to a CleverKeys frequency list.
+Words were selected, filtered and ranked, and their frequencies quantised
+into CleverKeys' binary dictionary format; the selection and ranking differ
+from the upstream lists.
+
+========================================================================
+Licence compatibility
+========================================================================
+CC BY-SA 4.0 material may be adapted under GPLv3
+(https://creativecommons.org/compatible-licenses/; conditions:
+https://wiki.creativecommons.org/wiki/ShareAlike_compatibility:_GPLv3).
+Apache-2.0 material is likewise one-way compatible with GPLv3. This pack is
+therefore distributed under GPL-3.0-only, with the attribution, licence
+notices, links and change note above preserved as those licences require.
+
+contractions.json (where present) and manifest.json are CleverKeys work,
+GPL-3.0-only.

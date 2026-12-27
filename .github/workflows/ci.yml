@@ -1,0 +1,47 @@
+# The simulator needs Steam's own files and cannot run here: test-record.json proves that it ran on exactly these files.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: plugin
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: plugin/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: plugin/pnpm-lock.yaml
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pnpm install --frozen-lockfile
+          pip install ruff==0.16.10
+          npm ci --prefix ..
+      - name: Lint
+        run: pnpm run lint && pnpm run format:check
+      - name: Shell scripts
+        run: shellcheck ../install.sh ../scripts/*.sh scripts/*.sh test/*.sh keyboard/sim/test-all.sh
+      - name: Decoder and languages
+        run: |
+          for t in golden graph runtime forms; do node ../test/$t.test.cjs; done
+          ls ../langs | xargs -P 4 -n 1 node ../test/langs.test.cjs
+      - name: Build, backend, packaging, privacy scan
+        run: pnpm test

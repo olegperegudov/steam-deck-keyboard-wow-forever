@@ -1,0 +1,11 @@
+{
+  "name": "Steam Deck Keyboard",
+  "author": "olegperegudov, VaporType contributors",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["keyboard", "input", "wow"],
+    "description": "Swipe typing, word suggestions, coloured chat channels and many languages for the Steam Deck on-screen keyboard, made for World of Warcraft Forever.",
+    "image": "https://opengraph.githubassets.com/1/olegperegudov/steam-deck-keyboard-wow-forever"
+  }
+}

@@ -1,0 +1,5 @@
+Word frequencies: wordfreq by Robyn Speer et al., https://github.com/rspeer/wordfreq
+License of the data: Creative Commons Attribution-ShareAlike 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+Includes SUBTLEX (Brysbaert et al.; freely available data), OpenSubtitles (opensubtitles.org, via OPUS) and
+Google Books Ngram data (books.google.com/ngrams).
+Modified: the most frequent words, letters only, with the frequency rescaled to 1..255.

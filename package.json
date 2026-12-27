@@ -1,0 +1,9 @@
+{
+  "name": "steam-deck-keyboard-engine-tests",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "type": "commonjs",
+  "dependencies": {
+    "onnxruntime-web": "^1.18.0"
+  }
+}

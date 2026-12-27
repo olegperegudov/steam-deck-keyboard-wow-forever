@@ -1,0 +1,11 @@
+node_modules/
+out/
+
+# personal swipe recordings from the Deck (private, kept local)
+test/real/*_*.json
+!test/real/deck_keys_en.json
+
+# names check-private.sh looks for
+.private-patterns
+__pycache__/
+.DS_Store

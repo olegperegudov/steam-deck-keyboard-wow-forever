@@ -1,0 +1,66 @@
+{
+  "name": "steam-deck-keyboard",
+  "version": "1.0.0",
+  "description": "Swipe typing, word suggestions, coloured chat channels and many languages for the Steam Deck on-screen keyboard, made for World of Warcraft Forever",
+  "type": "module",
+  "scripts": {
+    "build": "rollup -c && node scripts/copy-keyboard.mjs",
+    "watch": "rollup -c -w",
+    "lint": "eslint . && tsc --noEmit && ruff check .",
+    "format": "prettier --write . && ruff format .",
+    "format:check": "prettier --check . && ruff format --check .",
+    "test": "pnpm run build && node scripts/provenance.mjs snapshot > /dev/null && python3 test/backend-test.py && node keyboard/bench/gates.mjs && sh test/package-test.sh && sh test/install-test.sh && sh ../scripts/check-private.sh",
+    "test:sim": "sh scripts/test-release.sh",
+    "package": "pnpm run build && sh scripts/package.sh"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/olegperegudov/steam-deck-keyboard-wow-forever.git"
+  },
+  "keywords": [
+    "decky",
+    "plugin",
+    "steam-deck",
+    "keyboard",
+    "swipe"
+  ],
+  "license": "GPL-3.0-only",
+  "bugs": {
+    "url": "https://github.com/olegperegudov/steam-deck-keyboard-wow-forever/issues"
+  },
+  "homepage": "https://github.com/olegperegudov/steam-deck-keyboard-wow-forever#readme",
+  "devDependencies": {
+    "@decky/rollup": "^1.0.2",
+    "@decky/ui": "^4.11.0",
+    "@eslint/js": "^10.0.1",
+    "@rollup/rollup-linux-x64-musl": "^4.53.3",
+    "@types/react": "19.1.1",
+    "@types/react-dom": "19.1.1",
+    "@types/webpack": "^5.28.5",
+    "esbuild": "^0.25",
+    "eslint": "^10.13.0",
+    "globals": "^17.13.0",
+    "prettier": "^3.9.10",
+    "puppeteer-core": "^24",
+    "rollup": "^4.53.3",
+    "typescript": "^5.6.2",
+    "typescript-eslint": "^8.72.0"
+  },
+  "dependencies": {
+    "@decky/api": "^1.1.3",
+    "react-icons": "^5.3.0",
+    "tslib": "^2.7.0"
+  },
+  "pnpm": {
+    "peerDependencyRules": {
+      "ignoreMissing": [
+        "react",
+        "react-dom"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@9.15.9"
+}
