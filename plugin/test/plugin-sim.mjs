@@ -595,6 +595,12 @@ if (faultOnly) {
   const WORDS = ["hi", "ok", "so", "we", "go", "up", "me", "it", "is", "do"];
   const quoted = new RegExp(`"(${WORDS.join("|")})"`);
   const callsSince = (t0) => page.evaluate((t0) => window.__deckyCalls.filter((c) => c.t >= t0), t0);
+  // Node's and the page's clocks can differ by a millisecond: without the gap a save made just before the mark
+  // counts as made after it (28.12.2026: save at +0 ms, and the real flush was not awaited)
+  const mark = async () => {
+    await sleep(100);
+    return Date.now();
+  };
   const typeWords = async (n) => {
     for (let i = 0; i < n; i++) for (const k of [...WORDS[i % WORDS.length], " "]) await padTap(k);
   };
@@ -613,7 +619,7 @@ if (faultOnly) {
   await waitFor(() => !window.__oskTrackpadFix.panel?.open && window.__oskTrackpadFix.effective("learn") === true, 3000);
   await page.evaluate(() => VaporType.syncNow());
   const logBefore = fs.existsSync(logFile) ? fs.statSync(logFile).size : 0;
-  const t50 = Date.now();
+  const t50 = await mark();
   await typeWords(50);
   const typedFor = Date.now() - t50;
   const whileOpen = await callsSince(t50);
@@ -645,7 +651,7 @@ if (faultOnly) {
   await show();
   await page.evaluate(() => window.__oskTrackpadFix.setSetting("typingLog", true));
   await page.evaluate(() => VaporType.syncNow());
-  const t10 = Date.now();
+  const t10 = await mark();
   await typeWords(10);
   await hide();
   await waitFor((t0) => window.__deckyCalls.some((c) => c.t >= t0 && c.name === "append_typing_log"), 9000, t10);
@@ -679,7 +685,7 @@ if (faultOnly) {
 
   await show();
   await page.evaluate(() => VaporType.syncNow());
-  const tu = Date.now();
+  const tu = await mark();
   await typeWords(3);
   await page.evaluate(() => VaporType.shutdown());
   const unload = await waitFor((t0) => window.__deckyCalls.some((c) => c.t >= t0 && c.name === "save_user_words"), 5000, tu);
