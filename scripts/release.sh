@@ -20,6 +20,8 @@ git fetch -q origin
 [ -z "$(git rev-list HEAD..origin/main 2> /dev/null)" ] || die "origin/main has commits you do not have"
 ! git rev-parse -q --verify "refs/tags/v$version" > /dev/null || die "v$version exists already"
 
+(cd plugin && pnpm exec prettier --check . && pnpm exec eslint . && pnpm exec tsc --noEmit) || die "GitHub would refuse this: run pnpm run format, then test:sim again"
+
 notes=$(node scripts/changelog.mjs "$version" --release)
 sed -i.bak -E "s/^(  \"version\": \")[^\"]+/\\1$version/" plugin/package.json && rm plugin/package.json.bak
 (cd plugin && pnpm run package) # refuses files the simulator has not tested

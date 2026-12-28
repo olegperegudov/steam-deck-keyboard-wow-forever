@@ -1484,7 +1484,13 @@
   const PEOPLE_MAX = 3;
   const CH = { el: null, shown: null };
   const LN = { el: null }; // the row itself
-  const ALL_CHATS = [SAY, ...["p", "raid", "g"].map((n) => WOW_CHANNELS[n]), numbered("2"), numbered("1"), ...["y", "bg", "o", "rw"].map((n) => WOW_CHANNELS[n])];
+  const ALL_CHATS = [
+    SAY,
+    ...["p", "raid", "g"].map((n) => WOW_CHANNELS[n]),
+    numbered("2"),
+    numbered("1"),
+    ...["y", "bg", "o", "rw"].map((n) => WOW_CHANNELS[n]),
+  ];
   const sameSlash = (a, b) => a.toLowerCase() === b.toLowerCase();
   const isPerson = (ch) => /^\/w \S/.test(ch.slash);
 
@@ -1730,7 +1736,8 @@
         note(e);
       }
       const seen = new Set();
-      const fresh = (list) => list.map((w) => String(w).toLowerCase()).filter((w) => w && !seen.has(w) && seen.add(w) && notBlocked({ word: w }));
+      const fresh = (list) =>
+        list.map((w) => String(w).toLowerCase()).filter((w) => w && !seen.has(w) && seen.add(w) && notBlocked({ word: w }));
       const [word, ...guesses] = fresh([fs.text, ...fs.cands.map((c) => c.word)]);
       // the last places are for other forms of the word: three in a language with many endings, one in English; more of
       // them when there are few guesses

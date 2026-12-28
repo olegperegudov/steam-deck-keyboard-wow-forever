@@ -143,9 +143,14 @@ check(
   JSON.stringify(out),
 );
 
-for (const k of "/run looking for a very long line in the search box of the bags to see how it wraps and where the cursor stays") await tap(k);
+for (const k of "/run looking for a very long line in the search box of the bags to see how it wraps and where the cursor stays")
+  await tap(k);
 s = await state();
-check(s?.text.endsWith("cursor stays") && s.chan === null && s.keyTop === keyTop, "a long line, even a command: all of it, no label", JSON.stringify(s));
+check(
+  s?.text.endsWith("cursor stays") && s.chan === null && s.keyTop === keyTop,
+  "a long line, even a command: all of it, no label",
+  JSON.stringify(s),
+);
 await shot("direct-long");
 await tap("Enter");
 await take();
@@ -153,7 +158,11 @@ await take();
 await setSetting("privateMode", true);
 await tap("p");
 s = await state();
-check(textOut((await take()).log) === "p" && s?.text === "" && /Private mode/.test(s.hint), "Private mode: typed, not shown", JSON.stringify(s));
+check(
+  textOut((await take()).log) === "p" && s?.text === "" && /Private mode/.test(s.hint),
+  "Private mode: typed, not shown",
+  JSON.stringify(s),
+);
 await setSetting("privateMode", false);
 await tap("q");
 s = await state();

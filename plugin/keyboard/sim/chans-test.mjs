@@ -89,7 +89,16 @@ const drag = (sel, dx) =>
       const r = el.getBoundingClientRect();
       const at = (x) => new Touch({ identifier: 5, target: el, clientX: x, clientY: r.top + 9 });
       const fire = (type, x) =>
-        el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: type === "touchend" ? [] : [at(x)], targetTouches: [], changedTouches: [at(x)] }));
+        el.dispatchEvent(
+          new TouchEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            touches: type === "touchend" ? [] : [at(x)],
+            targetTouches: [],
+            changedTouches: [at(x)],
+          }),
+        );
       fire("touchstart", r.left + 9);
       for (let k = 1; k <= 5; k++) fire("touchmove", r.left + 9 + (dx * k) / 5);
       fire("touchend", r.left + 9 + dx);
@@ -104,15 +113,23 @@ check(
   "every chat is there, the last ones of the history first, /2 is Trade",
   JSON.stringify(s),
 );
-check(s.scroll === 0 && s.more === "false,true", "the list starts at its beginning and its right edge shows there is more", JSON.stringify(s));
+check(
+  s.scroll === 0 && s.more === "false,true",
+  "the list starts at its beginning and its right edge shows there is more",
+  JSON.stringify(s),
+);
 const keyTop = s.keyTop;
 check(
   (await page.evaluate(() => document.querySelector(".osk-hist-chip i").textContent)) === "Trade",
   "an old line marked 2 reads Trade in the history too",
 );
 check(
-  (await page.evaluate(() => [...document.querySelectorAll(".osk-chan")].slice(0, 4).map((e) => e.style.color).join(" "))) ===
-    "rgb(255, 192, 192) rgb(170, 170, 255) rgb(255, 255, 255) rgb(255, 127, 0)",
+  (await page.evaluate(() =>
+    [...document.querySelectorAll(".osk-chan")]
+      .slice(0, 4)
+      .map((e) => e.style.color)
+      .join(" "),
+  )) === "rgb(255, 192, 192) rgb(170, 170, 255) rgb(255, 255, 255) rgb(255, 127, 0)",
   "each button has its chat's colour",
 );
 await type("/p need a");
@@ -139,7 +156,11 @@ s = await state();
 check(s.chan === "Party", "and back to Party with one tap", s.chan);
 await chat("/y");
 s = await state();
-check(s.chan === "Yell" && s.row === before.row && s.scroll > 20, "a chat from the far end: the list stays where the finger left it", JSON.stringify(s));
+check(
+  s.chan === "Yell" && s.row === before.row && s.scroll > 20,
+  "a chat from the far end: the list stays where the finger left it",
+  JSON.stringify(s),
+);
 await chat("/2");
 let clip = await send();
 check(clip === "/2 need a", "it goes out to /2", clip);
@@ -164,7 +185,11 @@ await send();
 await type("/w bob yo");
 await send();
 s = await state();
-check(s.row.startsWith("bob,mira,Guild,Trade,Party") && s.row.split(",").length === 12, "both stand first, the last one before the other", s.row);
+check(
+  s.row.startsWith("bob,mira,Guild,Trade,Party") && s.row.split(",").length === 12,
+  "both stand first, the last one before the other",
+  s.row,
+);
 check(s.peopleColor === "rgb(255, 128, 255)", "their names are pink like a whisper", s.peopleColor);
 await chat("/2");
 await type("got a minute");
@@ -200,7 +225,11 @@ if (shots) await page.screenshot({ path: path.join(shots, "chans-long.png") });
 const was = s;
 await drag(".osk-chan", -120);
 s = await state();
-check(s.scroll > 80 && s.pickScroll === 0 && s.chan === was.chan && s.more === "true,true", "a drag on the left scrolls the chats only and picks nobody", JSON.stringify(s));
+check(
+  s.scroll > 80 && s.pickScroll === 0 && s.chan === was.chan && s.more === "true,true",
+  "a drag on the left scrolls the chats only and picks nobody",
+  JSON.stringify(s),
+);
 if (shots) await page.screenshot({ path: path.join(shots, "chans-dragged.png") });
 const left = s.scroll;
 await page.evaluate(() => (document.querySelector(".osk-picks").style.maxWidth = "200px"));

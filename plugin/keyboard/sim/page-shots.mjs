@@ -60,7 +60,7 @@ await tapAt('.osk-chan[data-slash="/2"]');
 await shot("chat-trade", await rows());
 await tap("Escape");
 await type("got a minute");
-await tapAt('.osk-chan.person');
+await tapAt(".osk-chan.person");
 await shot("chat-person", await rows());
 await tap("Escape");
 await type("/p ");

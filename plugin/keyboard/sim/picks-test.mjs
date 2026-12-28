@@ -327,11 +327,7 @@ await tapKey("Enter");
 await swipe("посмотрел");
 s = await state();
 check(s?.text === "посмотрел" && s.current === "посмотрел", "the Russian swipe types посмотрел", JSON.stringify(s?.text));
-check(
-  s?.chips.length === 8 && s.chips.includes("посмотрим"),
-  "eight words in the strip, its forms among them",
-  JSON.stringify(s?.chips),
-);
+check(s?.chips.length === 8 && s.chips.includes("посмотрим"), "eight words in the strip, its forms among them", JSON.stringify(s?.chips));
 await touchPick("посмотрим");
 s = await state();
 check(s?.text === "посмотрим", "a tap swaps it for посмотрим", JSON.stringify(s?.text));
