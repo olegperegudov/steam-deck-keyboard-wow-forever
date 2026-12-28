@@ -4,6 +4,8 @@ What changed for you in every version, newest first. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-28
+
 ### Added
 
 - **All chats and the last three people you whispered to** are in one list under the field, on the left. The one you wrote to last goes first, people are pink. Tap a name, before or after typing, and Enter sends the line to that person. The keyboard adds `/w` itself.

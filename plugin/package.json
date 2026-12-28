@@ -1,6 +1,6 @@
 {
   "name": "steam-deck-keyboard",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Swipe typing, word suggestions, coloured chat channels and many languages for the Steam Deck on-screen keyboard, made for World of Warcraft Forever",
   "type": "module",
   "scripts": {
