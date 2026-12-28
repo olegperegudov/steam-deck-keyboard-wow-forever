@@ -72,6 +72,7 @@ const state = () =>
     return {
       text: el.children[0].textContent + el.children[2].textContent,
       hint: el.children[3].textContent,
+      caret: el.children[1].getBoundingClientRect().height > 0,
       chan: el.dataset.chan ?? null,
       on: btn.classList.contains("on"),
       apart: f.right <= b.left && Math.abs(f.top - b.top) < 3 && Math.abs(f.bottom - b.bottom) < 3,
@@ -110,21 +111,61 @@ check(
   JSON.stringify(out.log),
 );
 check(!textOut(out.log).includes("\n") && out.clip === null, "no Enter, nothing pasted", JSON.stringify(out));
+s = await state();
+check(s?.text === "5" && s.hint === "" && s.caret, "the field shows what was typed into the game, with a cursor", JSON.stringify(s));
+check(s?.keyTop === keyTop, "and the keys still do not jump");
 await shot("direct-on");
+for (const k of ["l", "i", "n", " ", "c"]) await tap(k);
+await tap("Backspace");
+s = await state();
+check(s?.text === "5lin ", "letters, a space and Backspace are followed", JSON.stringify(s));
+// a pause is long for the word tracker (30 s), but the player still wants to see the line
+await page.evaluate(() => {
+  const now = performance.now.bind(performance);
+  performance.now = () => now() + 60000;
+});
+await tap("x");
+s = await state();
+check(s?.text === "5lin x", "a minute later the text is still there", JSON.stringify(s));
+await tap("ArrowLeft");
+await tap("z");
+s = await state();
+check(s?.text === "…z", "after an arrow the place is unknown: it starts over with …", JSON.stringify(s));
+await take();
 
 await tap("Enter");
 out = await take();
+s = await state();
+check(s?.text === "" && /straight into the game/.test(s.hint), "Enter empties it", JSON.stringify(s));
 check(
   textOut(out.log) === "\n" && out.clip === null && !out.log.some((x) => x[2] === 68),
   "Enter is a plain Enter: no chat line, no paste",
   JSON.stringify(out),
 );
 
+for (const k of "/run looking for a very long line in the search box of the bags to see how it wraps and where the cursor stays") await tap(k);
+s = await state();
+check(s?.text.endsWith("cursor stays") && s.chan === null && s.keyTop === keyTop, "a long line, even a command: all of it, no label", JSON.stringify(s));
+await shot("direct-long");
+await tap("Enter");
+await take();
+
+await setSetting("privateMode", true);
+await tap("p");
+s = await state();
+check(textOut((await take()).log) === "p" && s?.text === "" && /Private mode/.test(s.hint), "Private mode: typed, not shown", JSON.stringify(s));
+await setSetting("privateMode", false);
+await tap("q");
+s = await state();
+check(s?.text === "…q", "Private mode off: shown again, … stands for the private part", JSON.stringify(s));
+
 await direct();
 s = await state();
 check(!s?.on && s?.text === "a" && s.chan === "Say", "off again: the draft and its channel are back", JSON.stringify(s));
 
 await direct();
+s = await state();
+check(s?.on && s.text === "", "on again: nothing left from the last time", JSON.stringify(s));
 await tapAt(".osk-hist-chip");
 s = await state();
 check(

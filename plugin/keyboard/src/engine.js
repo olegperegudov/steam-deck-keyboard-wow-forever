@@ -1,5 +1,5 @@
 (function (root) {
-  const VERSION = 9;
+  const VERSION = 10;
   const DEFAULTS = {
     samples: 40,
     band: 0.15,
@@ -1221,9 +1221,27 @@
     // deck-swipe: log prior of a word after `prev` (frequency, bigram context, learned words);
     // null for a word the dictionary does not know. Used to rerank the neural candidates.
     function prior(word, prev0) {
-      const e = entries.get(lowerKey(word ?? ""));
-      if (!e || e.removed) return null;
-      return logPrior(e, prevKey(prev0));
+      // the neural decoder writes "dont": that is "don't" here, and "its" may be either word, so the likelier one counts
+      const k = lowerKey(word ?? "");
+      const p0 = prevKey(prev0);
+      const prev = p0 && !entries.has(p0) ? (plainIndex().get(p0)?.[0].k ?? p0) : p0;
+      let best = null;
+      for (const e of plainIndex().get(plainKey(k)) ?? []) {
+        if (e.k.includes(" ") && e.k !== k) continue;
+        const p = logPrior(e, prev);
+        if (best === null || p > best) best = p;
+      }
+      return best;
+    }
+
+    // what the language model adds to a neural candidate's score: context, and a penalty for a word rare in chat and in
+    // this player's own words. Common words are not weighed against each other: that made "hello" "help". Weights:
+    // test/real.cjs, on real Deck swipes. 10.8 is the log prior of "hello".
+    const RERANK = { context: 0.3, rare: 0.4, common: 10.8 };
+    function rerank(word, prev0, w = RERANK) {
+      const alone = prior(word, null) ?? 0;
+      const after = prev0 ? (prior(word, prev0) ?? 0) : alone;
+      return w.context * (after - alone) - w.rare * Math.max(0, w.common - alone);
     }
 
     function info(word) {
@@ -1367,6 +1385,7 @@
       correct,
       info,
       prior,
+      rerank,
       warm,
       warmStep,
       learn,

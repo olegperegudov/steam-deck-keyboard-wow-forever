@@ -1,6 +1,7 @@
-// Real Deck swipes (test/real/*.json: {word, prev, trace[[x,y,t,s]]}) through the neural
-// decoder, alone and reranked with VaporType's word prior (frequency + bigram context).
-// Run: node test/real.cjs [A=...]   (A = weight of the prior; prints a sweep without it)
+// Real Deck swipes (test/real/*.json: {word, prev, trace[[x,y,t,s]], dy: how much higher the
+// keys stood than in deck_keys_en.json}) through the neural
+// decoder, alone and reranked with VaporType's language model (engine.js, rerank).
+// Run: node test/real.cjs   (prints a sweep of the weights, checks the shipped ones)
 const fs = require("fs");
 const path = require("path");
 const nn = require("../engine/nn.js");
@@ -27,36 +28,26 @@ if (!samples.length) {
   console.log("skip: no recorded swipes in test/real/en_*.json (they are private and not in git)");
   process.exit(0);
 }
-const decoded = samples.map((s) => ({ ...s, cands: dec.decode(s.trace.map(([x, y, t]) => ({ x, y, t }))) }));
-// context-only: how much more likely the word is after `prev` than on its own. The neural
-// decoder already weighs plain word frequency, so adding the unigram again double-counts it
-// (sloppy "hello" -> "help"). No previous word -> no change.
-const boost = (w, prev) => {
-  if (!prev) return 0;
-  const a = eng.prior(w, prev);
-  const b = eng.prior(w, null);
-  return a == null || b == null ? 0 : a - b;
-};
-const rerank = (cands, prev, A) => cands.map((c) => ({ ...c, s2: c.score + A * boost(c.word, prev) })).sort((a, b) => b.s2 - a.s2);
-const run = (A, show) => {
-  let hit = 0;
+const decoded = samples.map((s) => ({ ...s, cands: dec.decode(s.trace.map(([x, y, t]) => ({ x, y: y + (s.dy ?? 0), t }))) }));
+const run = (name, weights) => {
   const miss = [];
   for (const s of decoded) {
-    const r = A ? rerank(s.cands, s.prev, A) : s.cands;
-    if (r[0]?.word === s.word) hit++;
-    else miss.push(`${s.prev ?? "-"} ${s.word}→${r[0]?.word}`);
+    const r = weights === null ? s.cands : s.cands.map((c) => ({ ...c, score: c.score + eng.rerank(c.word, s.prev, weights) })).sort((a, b) => b.score - a.score);
+    if (r[0]?.word !== s.word) miss.push(`${s.prev ?? "-"} ${s.word}→${r[0]?.word}`);
+    const at = r.findIndex((c) => c.word === s.word);
+    if (at > 1) miss[miss.length - 1] += ` (#${at + 1})`;
   }
-  if (show) console.log(`A=${A}: ${hit}/${decoded.length}  ${miss.join(", ")}`);
-  return hit;
+  const hit = decoded.length - miss.length;
+  console.log(`${name}: ${hit}/${decoded.length}  ${miss.join(", ")}`);
+  return { hit, miss };
 };
 const inTop = decoded.filter((s) => s.cands.some((c) => c.word === s.word)).length;
 console.log(`${decoded.length} swipes; truth in neural top-8: ${inTop}`);
-if (process.argv[2]) run(+process.argv[2], true);
-else {
-  for (const A of [0, 0.1, 0.2, 0.3, 0.5, 0.8, 1.2]) run(A, true);
-  // the weight shipped in patch.js (NN_PRIOR_WEIGHT): "be raining" must stay fixed
-  const shipped = run(0.3, false);
-  const floor = 15;
-  console.log(shipped >= floor ? `ok A=0.3 ${shipped}/${decoded.length}` : `FAIL A=0.3 ${shipped}/${decoded.length} < ${floor}`);
-  process.exit(shipped >= floor ? 0 : 1);
-}
+run("decoder alone", null);
+for (const context of [0.3, 0.5]) for (const rare of [0, 0.1, 0.2, 0.4, 0.6]) run(`context ${context} rare ${rare}`, { context, rare, common: 10.8 });
+const { hit, miss } = run("shipped", undefined);
+// "be raining" and "dont see" must stay right
+const floor = Math.floor(decoded.length * 0.88);
+const ok = hit >= floor && !miss.some((m) => /^(be raining|dont see|didnt see)→/.test(m));
+console.log(ok ? "ok" : `FAIL: at least ${floor} expected, and "be raining" and "dont see" right`);
+process.exit(ok ? 0 : 1);

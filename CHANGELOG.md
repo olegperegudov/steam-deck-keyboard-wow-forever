@@ -4,6 +4,16 @@ What changed for you in every version, newest first. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- **All chats and the last three people you whispered to** are in one list under the field, on the left. The one you wrote to last goes first, people are pink. Tap a name, before or after typing, and Enter sends the line to that person. The keyboard adds `/w` itself.
+
+### Changed
+
+- **The row under the field is two lists now**, chats on the left and suggestions on the right. Each scrolls on its own. There are up to eight suggestions.
+- **English swipes pick rare words less often**, and words like dont and didnt now help to choose the next word: "dont see" no longer becomes "dont se".
+- **Direct shows what you type.** The keyboard covers half of the game, so the letters you send into a search or price box now also appear in the field above the keys. In Private mode they stay hidden.
+
 ## [1.0.0] - 2026-12-27
 
 The first public release. It grew out of [VaporType](https://github.com/dmitrii-galantsev/VaporType) 0.2.8, and this is what is different.

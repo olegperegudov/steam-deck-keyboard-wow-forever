@@ -168,7 +168,7 @@ Then press the globe key and swipe two or three words in every language you inst
 | The globe key does not show my language | Turn its layout on in Steam settings, Keyboard |
 | My language types, but swiping gives nothing | Its words are not installed: run step 3 again with every language you want |
 | Enter does nothing in chat, or bags and other windows open | The chat key is not set: do step 5 again |
-| The answer to a whisper goes to the raid | Touch the channel label with the ✕ before you type |
+| The answer to a whisper goes to the raid | Tap the person's pink name under the field. No name there yet? Touch the channel label with the ✕ before you type |
 | An auction number goes to the chat | Direct was off. Touch it, then type |
 | Trade goes to another channel | The Trade button sends to `/2`. If Trade has another number for you, type that number, for example `/3` |
 

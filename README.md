@@ -65,17 +65,23 @@ Say, officer, raid warning, battleground, `/r` and numbered channels like `/2` w
 
 ## Change the chat with one tap
 
-Your last three chats are buttons under the field, each in its own colour. Wrote a line for the raid but it belongs in trade? Tap **Trade**. The text stays, only the chat changes.
+All your chats are buttons under the field on the left, each in its own colour. Wrote a line for the raid but it belongs in trade? Tap **Trade**. The text stays, only the chat changes.
 
-![A raid line, with the last three chats as coloured buttons under it](docs/pictures/chat-raid.png)
+![A raid line, with the chats as coloured buttons under it on the left and word suggestions on the right](docs/pictures/chat-raid.png)
 
 ![The same line after a tap on Trade](docs/pictures/chat-trade.png)
 
 Typing `/2` or `/p` at the start of the line does the same.
 
+The last three people you whispered to stand among them, in pink. The chat or person you wrote to last goes first. Drag the list sideways with a finger to see the rest: Say, Party, Raid, Guild, Trade, General, Yell, Battleground, Officer, Raid warning.
+
 ## Answering a whisper
 
-Someone wrote to you, you clicked their name, and the game opened a whisper to them. The keyboard does not know that. It still shows your last channel, say Raid, and would put `/raid` in front of your answer.
+**The short way, for someone you have already whispered to from this keyboard.** Write your line, tap the pink name in the list under the field, press Enter. The last person you wrote to is at the front. The name takes the place of the channel, and the keyboard adds `/w` itself. You can tap the name before or after typing.
+
+![A line for Mira: the pink name is on the label and marked in the row under the field](docs/pictures/chat-person.png)
+
+**The long way, for everyone else.** Someone wrote to you, you clicked their name, and the game opened a whisper to them. The keyboard does not know that. It still shows your last channel, say Raid, and would put `/raid` in front of your answer.
 
 ![The five steps below, one after another, on the real keyboard over a drawn game chat](docs/pictures/whisper.gif)
 
@@ -89,15 +95,15 @@ The ✕ works for one line, then your channel comes back. In the history such li
 
 ## Suggestions, swiping or tapping
 
-Swipe a word and the row under the field, to the right of the chats, shows other guesses and other forms of it. Tap one to swap the word.
+Swipe a word and the list under the field on the right shows up to eight words: yours, other guesses and other forms of it. Tap one to swap the word, drag to see the rest.
 
-Typing letter by letter? The row offers endings and fixes. Your own spelling stays until you pick another.
+Typing letter by letter? The list offers endings and fixes. Your own spelling stays until you pick another.
 
-![Typed letter by letter: tomorow, with tomorrow offered in the row below](docs/pictures/letters.png)
+![Typed letter by letter: tomorow, with tomorrow offered in the list below](docs/pictures/letters.png)
 
 ## Direct: straight into the game
 
-For the auction house and other boxes where you just need a number or a few letters. Select the box in the game, touch **Direct**, and every key goes right into it. For chat, leave Direct off.
+For the auction house and other boxes where you just need a number or a few letters. Select the box in the game, touch **Direct**, and every key goes right into it. The field above the keys shows what you have typed since you turned Direct on, even when the keyboard covers the box. For chat, leave Direct off.
 
 ![Direct is on: the key 5 goes into the quantity box of a drawn auction window](docs/pictures/direct.png)
 

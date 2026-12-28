@@ -1,5 +1,5 @@
 (() => {
-  const VERSION = 56;
+  const VERSION = 59;
   const prior = window.__oskTrackpadFix;
   if (prior?.version === VERSION && (!prior.stopped || prior.unsupported)) return prior.status();
   window.__oskTrackpadFix?.stop?.();
@@ -1139,7 +1139,8 @@
   const EC = { text: "", lost: false, at: 0, el: null, raf: false, shown: null };
 
   function echoStale() {
-    if (EC.at && performance.now() - EC.at > STALE_MS && (EC.text || EC.lost)) {
+    // Direct: the box is behind the keyboard, so what was typed stays in view however long the pause
+    if (!CM.direct && EC.at && performance.now() - EC.at > STALE_MS && (EC.text || EC.lost)) {
       EC.text = "";
       EC.lost = true;
     }
@@ -1284,11 +1285,14 @@
   // экране"). A button at the field's right end: while it is on every key goes straight to the box that has focus in the
   // game (an auction's quantity, 15 -> 5), nothing is pasted, no chat line opens, Enter is a plain Enter. A draft waits
   // in the field. Closing the keyboard turns it off, so a chat line is never typed as game hotkeys by surprise.
+  // The field shows what was typed since Direct was turned on (the keyboard covers the game's own box); what the box held
+  // before is unknown to us, and after an arrow, Tab or Escape the text starts over with "…".
   const composing = () => composeOn() && !CM.direct;
 
   function setDirect(on) {
     CM.direct = on;
     CM.touched = false;
+    echoReset(false);
     resetTracker();
     scheduleEcho();
   }
@@ -1403,7 +1407,7 @@
   };
   const chan = (id, slash, label, extra = {}) => ({ id, slash, label, color: WOW_COLOR[id], ...extra });
   const SAY = chan("say", "/s", "Say");
-  const numbered = (n) => chan("channel", `/${n}`, n === "2" ? "Trade" : n);
+  const numbered = (n) => chan("channel", `/${n}`, { 1: "General", 2: "Trade" }[n] ?? n);
   const WOW_CHANNELS = {};
   for (const [names, ch] of [
     [["s", "say"], SAY],
@@ -1473,40 +1477,52 @@
     WOW.raw = false;
   }
 
-  // deck-swipe: the last three chats, left of the word picks (27.12.2026, player report: "иначе приходится каждый раз вводить
-  // нужный чат"). A tap moves the line in the field to that chat; the text and the cursor stay. A chat keeps its place
-  // in the row, a new one takes the place of the one unused the longest, so the buttons do not jump about.
-  const CHAN_SLOTS = 3;
+  // deck-swipe: the row under the field is two lists, each scrolls on its own (27.12.2026, player report): on the left every
+  // chat and the last three people whispered to, the one used last goes first; on the right the word picks. A tap moves
+  // the line in the field to that chat or person, the text and the cursor stay. The order changes only when a line goes
+  // out, so no button runs away from the finger.
+  const PEOPLE_MAX = 3;
   const CH = { el: null, shown: null };
+  const LN = { el: null }; // the row itself
+  const ALL_CHATS = [SAY, ...["p", "raid", "g"].map((n) => WOW_CHANNELS[n]), numbered("2"), numbered("1"), ...["y", "bg", "o", "rw"].map((n) => WOW_CHANNELS[n])];
+  const sameSlash = (a, b) => a.toLowerCase() === b.toLowerCase();
+  const isPerson = (ch) => /^\/w \S/.test(ch.slash);
 
-  function recentChans() {
-    const lists = histLists();
-    if (!WOW.recent || (HIST.merged && !WOW.recentSeeded)) {
-      const seen = new Map((WOW.recent ?? []).filter((x) => x.used).map((x) => [x.ch.slash, x]));
-      const sent = (lists.wow ?? []).map((x) => x.chan).filter(Boolean);
-      for (const c of [...sent, WOW_CHANNELS.p, WOW_CHANNELS.raid, numbered("2")])
-        if (seen.size < CHAN_SLOTS && !seen.has(c.slash))
-          seen.set(c.slash, { ch: c.id === "channel" ? numbered(c.slash.slice(1)) : c, used: 0 });
-      WOW.recent = [...seen.values()];
-      WOW.recentSeeded = HIST.merged;
-    }
-    return WOW.recent;
+  // [{ ch, used }]: used is the time of a line sent from here; below zero, the place in the saved history; then the rest
+  function chatRow() {
+    if (WOW.row && (WOW.rowSeeded || !HIST.merged)) return WOW.row;
+    const row = (WOW.row ?? []).filter((x) => x.used > 0);
+    const add = (ch, used) => {
+      if (!row.some((x) => sameSlash(x.ch.slash, ch.slash))) row.push({ ch, used });
+    };
+    (histLists().wow ?? []).forEach(({ chan: c }, i) => {
+      if (!c || (c.id === "whisper" && !isPerson(c))) return;
+      add(c.id === "channel" ? numbered(c.slash.slice(1)) : c, -1 - i);
+    });
+    ALL_CHATS.forEach((ch, i) => add(ch, -1e6 - i));
+    WOW.row = row;
+    WOW.rowSeeded = HIST.merged;
+    sortRow();
+    return WOW.row;
+  }
+
+  function sortRow() {
+    let people = 0;
+    WOW.row = WOW.row.sort((a, b) => b.used - a.used).filter((x) => !isPerson(x.ch) || ++people <= PEOPLE_MAX);
   }
 
   function chanUsed(ch) {
     if (settings.privateMode) return;
-    const list = recentChans();
-    let slot = list.find((x) => x.ch.slash === ch.slash);
-    if (!slot) {
-      // never used ones go first, the last of them before the others
-      slot = list.reduce((a, b) => (b.used <= a.used ? b : a));
-      slot.ch = ch;
-    }
-    slot.used = Date.now();
+    if (ch.id === "whisper" && !isPerson(ch)) return; // "/r": the game knows who that is, the keyboard does not
+    const row = chatRow();
+    let slot = row.find((x) => sameSlash(x.ch.slash, ch.slash));
+    if (!slot) row.push((slot = { ch }));
+    slot.used = Math.max(Date.now(), row.reduce((m, x) => Math.max(m, x.used ?? 0), 0) + 1);
+    sortRow();
   }
 
   function chanPick(slash) {
-    const ch = recentChans().find((x) => x.ch.slash === slash)?.ch;
+    const ch = chatRow().find((x) => x.ch.slash === slash)?.ch;
     if (!ch || wowCommand(CM.text)) return;
     const before = [WOW.chan, WOW.raw];
     WOW.chan = ch;
@@ -1518,36 +1534,49 @@
     scheduleEcho();
   }
 
-  // returns the width it takes at the left of the picks row
-  function renderChans(host) {
-    const doc = host.ownerDocument;
-    if (!CH.el || CH.el.ownerDocument !== doc) {
-      CH.el?.remove();
-      CH.el = doc.createElement("div");
-      CH.el.className = "osk-chans";
-      CH.shown = null;
+  // a part of the row, made once per document; the parts stand in the order they are asked for
+  function rowPart(st, cls, parent) {
+    const doc = parent.ownerDocument;
+    if (!st.el || st.el.ownerDocument !== doc) {
+      st.el?.remove();
+      st.el = doc.createElement("div");
+      st.el.className = cls;
+      st.shown = null;
     }
-    if (CH.el.parentElement !== host) host.appendChild(CH.el);
-    const want = wowApp() && !CM.direct;
-    if (CH.el.hidden === want) CH.el.hidden = !want;
-    if (!want) return 0;
-    const now = WOW.raw || wowCommand(CM.text) ? "" : wowChan().slash;
-    const list = recentChans();
-    const key = `${now}|${list.map((x) => x.ch.slash).join("|")}`;
-    if (CH.shown !== key) {
-      CH.shown = key;
-      CH.el.replaceChildren(
-        ...list.map(({ ch }) => {
-          const chip = doc.createElement("div");
-          chip.className = `osk-chan${ch.slash === now ? " current" : ""}`;
-          chip.dataset.slash = ch.slash;
-          chip.style.color = ch.color;
-          chip.append(Object.assign(doc.createElement("span"), { textContent: ch.label }));
-          return chip;
-        }),
-      );
-    }
-    return CH.el.offsetWidth;
+    if (st.el.parentElement !== parent) parent.appendChild(st.el);
+    return st.el;
+  }
+
+  function renderChans(line) {
+    const on = wowApp() && !CM.direct;
+    const now = !on || WOW.raw || wowCommand(CM.text) ? "" : wowChan().slash;
+    const list = on ? chatRow() : [];
+    const el = rowPart(CH, "osk-chans", line);
+    if (el.hidden === on) el.hidden = !on;
+    const order = list.map((x) => x.ch.slash).join("|");
+    const key = `${now}|${order}`;
+    if (CH.shown === key) return;
+    CH.shown = key;
+    el.replaceChildren(
+      ...list.map(({ ch }) => {
+        const chip = line.ownerDocument.createElement("div");
+        chip.className = `osk-chan${isPerson(ch) ? " person" : ""}${sameSlash(ch.slash, now) ? " current" : ""}`;
+        chip.dataset.slash = ch.slash;
+        chip.style.color = ch.color;
+        chip.append(Object.assign(line.ownerDocument.createElement("span"), { textContent: isPerson(ch) ? ch.slash.slice(3) : ch.label }));
+        return chip;
+      }),
+    );
+    if (CH.order !== order) el.scrollLeft = 0; // a tap only moves the mark, the list stays where the finger left it
+    CH.order = order;
+    fadeEdges(el);
+  }
+
+  // an edge melts away while there is more of the list behind it
+  function fadeEdges(el) {
+    const x = el.scrollLeft;
+    el.classList.toggle("more-l", x > 2);
+    el.classList.toggle("more-r", x + el.clientWidth < el.scrollWidth - 2);
   }
 
   // the pill is a tall button down the field's left side (27.11.2026, player report: "make it three lines high, a tap anywhere on
@@ -1688,7 +1717,7 @@
   // the word from its dictionary ("посмотрел" -> посмотреть, посмотрит), like a phone's suggestion bar. A tap swaps
   // the word in the field; a drag scrolls the strip. The row is always there while the field is on, so the keys
   // never jump under the thumb.
-  const PICK_MAX = 14;
+  const PICK_MAX = 8; // the word itself and seven more (27.12.2026, player report: up to eight)
   const PK = { el: null, shown: null };
 
   function picksOf(fs) {
@@ -1701,10 +1730,13 @@
         note(e);
       }
       const seen = new Set();
-      fs.picks = [fs.text, ...fs.cands.map((c) => c.word), ...more]
-        .map((w) => String(w).toLowerCase())
-        .filter((w) => w && !seen.has(w) && seen.add(w) && notBlocked({ word: w }))
-        .slice(0, PICK_MAX);
+      const fresh = (list) => list.map((w) => String(w).toLowerCase()).filter((w) => w && !seen.has(w) && seen.add(w) && notBlocked({ word: w }));
+      const [word, ...guesses] = fresh([fs.text, ...fs.cands.map((c) => c.word)]);
+      // the last places are for other forms of the word: three in a language with many endings, one in English; more of
+      // them when there are few guesses
+      const other = fresh(more);
+      const kept = Math.min(other.length, langNow() === "en" ? 1 : 3);
+      fs.picks = [word, ...guesses.slice(0, PICK_MAX - 1 - kept), ...other].filter(Boolean).slice(0, PICK_MAX);
     }
     return fs.picks;
   }
@@ -1776,17 +1808,10 @@
 
   function renderPicks(host, kb) {
     const doc = host.ownerDocument;
-    if (!PK.el || PK.el.ownerDocument !== doc) {
-      PK.el?.remove();
-      PK.el = doc.createElement("div");
-      PK.el.className = "osk-picks";
-      PK.shown = null;
-    }
-    if (PK.el.parentElement !== host) host.appendChild(PK.el);
-    if (PK.el.hidden) PK.el.hidden = false;
-    const chans = renderChans(host);
-    const left = `${chans ? chans + 10 : 4}px`;
-    if (PK.el.style.left !== left) PK.el.style.left = left;
+    const line = rowPart(LN, "osk-line", host);
+    if (line.hidden) line.hidden = false;
+    renderChans(line);
+    rowPart(PK, "osk-picks", line);
     const draft = CM.direct ? "" : CM.text; // the row stays, empty: the keys never jump
     const touched = CM.touched && draft ? touchedPicks() : null;
     const fs = draft && !touched ? T.fromSwipe : null;
@@ -1808,10 +1833,11 @@
       }),
     );
     PK.el.scrollLeft = 0;
+    fadeEdges(PK.el);
   }
 
   const hidePicks = () => {
-    for (const el of [PK.el, CH.el]) if (el && !el.hidden) el.hidden = true;
+    if (LN.el && !LN.el.hidden) LN.el.hidden = true;
   };
 
   function pickWord(kb, w) {
@@ -2039,7 +2065,7 @@
     const doc = host.ownerDocument;
     if (!CM.el || CM.el.ownerDocument !== doc) {
       // ours and what a replaced version left in the row (up to v52 it stayed behind, under the Direct button)
-      for (const el of host.querySelectorAll(".osk-echo.compose, .osk-direct, .osk-hist, .osk-picks, .osk-chans")) el.remove();
+      for (const el of host.querySelectorAll(".osk-echo.compose, .osk-direct, .osk-hist, .osk-line, .osk-picks, .osk-chans")) el.remove();
       CM.el?.remove();
       CM.el = doc.createElement("div");
       CM.el.className = "osk-echo row compose";
@@ -2057,21 +2083,23 @@
     renderPicks(host, kb);
     const wow = wowApp();
     const direct = CM.direct;
-    const text = direct ? "" : CM.text;
+    const mirror = direct && EC.text && !settings.privateMode ? (EC.lost ? "…" : "") + EC.text : "";
+    const text = direct ? mirror : CM.text;
     const ch = wow && !direct && !WOW.raw && !wowCommand(text) ? wowChan() : null;
     const bytes = wow ? wowBytes() : 0;
     const full = wow && (performance.now() - WOW.fullAt < WOW_FULL_MS || bytes >= WOW_MAX);
     const failed = wow && performance.now() - (WOW.failAt ?? -1e9) < WOW_FAIL_MS;
-    const key = `${CM.caret}|${CM.text}|${ch?.slash ?? ""}|${bytes}|${full}|${failed}|${!!WOW.raw}|${direct}`;
+    const key = `${CM.caret}|${CM.text}|${ch?.slash ?? ""}|${bytes}|${full}|${failed}|${!!WOW.raw}|${direct}|${mirror}|${settings.privateMode}`;
     if (CM.shown === key) return;
     CM.shown = key;
     CM.btn.classList.toggle("on", direct);
     CM.el.classList.toggle("direct", direct);
+    CM.el.classList.toggle("mirror", !!mirror);
     CM.el.classList.toggle("wow", wow && !direct);
     CM.el.classList.toggle("full", full);
     CM.el.style.color = ch?.color ?? "";
     // pill: the channel with a ✕ (tap = send as typed), "Command" for a slash command, none once ✕ was tapped
-    if (ch || (wow && wowCommand(text))) CM.el.dataset.chan = ch ? ch.label : "Command";
+    if (ch || (wow && !direct && wowCommand(text))) CM.el.dataset.chan = ch ? ch.label : "Command";
     else delete CM.el.dataset.chan;
     if (ch) CM.el.dataset.x = "";
     else delete CM.el.dataset.x;
@@ -2079,10 +2107,13 @@
     else delete CM.el.dataset.count;
     const a = Array.from(text);
     const [before, caret, after, hint] = CM.el.children;
-    before.textContent = a.slice(0, CM.caret).join("");
-    after.textContent = a.slice(CM.caret).join("");
+    const at = direct ? a.length : CM.caret;
+    before.textContent = a.slice(0, at).join("");
+    after.textContent = a.slice(at).join("");
     hint.textContent = direct
-      ? `Keys go straight into the game${CM.text ? " · your draft is kept" : ""}`
+      ? mirror
+        ? ""
+        : `Keys go straight into the game${settings.privateMode ? " · Private mode, not shown here" : CM.text ? " · your draft is kept" : ""}`
       : failed
         ? "  · did not reach the game, press Enter again"
         : text
@@ -3106,8 +3137,6 @@
   // plugin next to this file). It answers null while its model is still loading or when the
   // board has no full set of letter keys; the classic engine then decodes as before.
   // Trackpad traces (two pads, sides L/R) always stay on the classic engine.
-  const NN_PRIOR_WEIGHT = 0.3; // test/real.cjs: 0.1-1.2 all fix "be raining", 0 does not
-
   function neuralRuntime() {
     const N = window.DeckSwipeNN;
     const G = window.DeckSwipeGraph;
@@ -3130,21 +3159,13 @@
     state.neuralMs = Math.round(performance.now() - t0);
     if (!out?.length) return null;
     let cands = out.map((c) => ({ word: c.word, key: c.word, score: c.score, nn: true }));
-    // English: rerank by context only - how much more likely VaporType's language model finds
-    // the word after the previous one than on its own. "be reasoning" -> "be raining" on real
-    // swipes. Plain word frequency is already in the neural decoder; adding it again turned a
-    // sloppy "hello" into "help". No previous word, or a word the LM lacks -> unchanged.
+    // English: rerank with VaporType's language model. Context: how much more likely the word is after the previous one
+    // than on its own ("be reasoning" -> "be raining"). Rare words are held back ("dont se them" -> "dont see them",
+    // 27.12.2026, player report: "подставляются дикие и редкие слова вместо частых").
     const eng = !foreign() && getEngine();
     // right after a swiped word that word is still the open buffer (committed after this decode)
     const prev = T.lastOut === "word" && T.buf ? T.buf : T.lastOut === "space" ? T.prev : null;
-    if (eng?.prior && prev) {
-      const boost = (w) => {
-        const a = eng.prior(w, prev);
-        const b = eng.prior(w, null);
-        return a == null || b == null ? 0 : a - b;
-      };
-      cands = cands.map((c) => ({ ...c, score: c.score + NN_PRIOR_WEIGHT * boost(c.word) })).sort((a, b) => b.score - a.score);
-    }
+    if (eng?.rerank) cands = cands.map((c) => ({ ...c, score: c.score + eng.rerank(c.word, prev) })).sort((a, b) => b.score - a.score);
     return cands;
   }
 
@@ -5093,8 +5114,8 @@
         if (SL.s && SL.s.side !== "T") settleSlide();
         else if (SL.s) clearSlide();
         const cm = e.changedTouches[0];
-        const strip = cm?.target?.closest?.(".osk-hist, .osk-picks, .osk-chans");
-        if (e.touches.length === 1 && strip && [HIST.el, PK.el, CH.el].includes(strip)) {
+        const strip = cm?.target?.closest?.(".osk-hist, .osk-chans, .osk-picks, .osk-line");
+        if (e.touches.length === 1 && strip && [HIST.el, CH.el, PK.el, LN.el].includes(strip)) {
           HIST.drag = {
             id: cm.identifier,
             x: cm.clientX,
@@ -5202,13 +5223,16 @@
               d.moved = true;
               d.chip?.classList.remove("press");
             }
-            if (d.moved) d.el.scrollLeft = d.scroll - dx;
+            if (d.moved) {
+              d.el.scrollLeft = d.scroll - dx;
+              if (d.el !== HIST.el) fadeEdges(d.el);
+            }
           } else {
             d.chip?.classList.remove("press");
             HIST.drag = null;
             if (e.type === "touchend" && !d.moved && d.chip) {
-              if (d.el === PK.el) pickWord(kb, d.chip.dataset.w);
-              else if (d.el === CH.el) chanPick(d.chip.dataset.slash);
+              if (d.chip.dataset.w) pickWord(kb, d.chip.dataset.w);
+              else if (d.chip.dataset.slash) chanPick(d.chip.dataset.slash);
               else histPick(Number(d.chip.dataset.i));
             }
           }
@@ -5681,15 +5705,19 @@ ${S}:has(> span:empty){background-color:transparent;box-shadow:none}
 ${K} .osk-echo.row{left:4px;top:4px;bottom:5px;width:calc(34% - 8px);padding:0 16px;border-radius:999px;background:${field};color:${t.text ?? "#e6e9ee"};font-size:16px}
 ${K} .osk-echo.row.compose{right:116px;width:auto;padding:4px 18px;display:block;white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:hidden;overflow-y:auto;border-radius:16px;font-size:17px;line-height:22px}
 ${K} :has(> .osk-echo.compose:not([hidden])){height:84px}
-${K} :has(> .osk-picks:not([hidden])):has(> .osk-echo.compose:not([hidden])){height:126px}
-${K} :has(> .osk-picks:not([hidden])):has(> .osk-hist:not([hidden])):has(> .osk-echo.compose:not([hidden])){height:168px}
-${K} :has(> .osk-picks:not([hidden])) > .osk-echo.row.compose{bottom:47px}
-${K} .osk-picks{position:absolute;z-index:1;left:4px;right:4px;bottom:5px;height:36px;display:flex;gap:6px;overflow:hidden;pointer-events:auto;font-family:"Motiva Sans",Arial,Helvetica,sans-serif;color:${t.text ?? "#e6e9ee"}}
-${K} .osk-picks[hidden]{display:none !important}
+${K} :has(> .osk-line:not([hidden])):has(> .osk-echo.compose:not([hidden])){height:126px}
+${K} :has(> .osk-line:not([hidden])):has(> .osk-hist:not([hidden])):has(> .osk-echo.compose:not([hidden])){height:168px}
+${K} :has(> .osk-line:not([hidden])) > .osk-echo.row.compose{bottom:47px}
+${K} .osk-line{position:absolute;z-index:1;left:4px;right:4px;bottom:3px;height:40px;display:flex;gap:10px;pointer-events:auto;font-family:"Motiva Sans",Arial,Helvetica,sans-serif;color:${t.text ?? "#e6e9ee"}}
+${K} .osk-line[hidden],${K} .osk-line > [hidden]{display:none !important}
+${K} .osk-line > div{min-width:0;box-sizing:border-box;padding:3px;display:flex;gap:6px;overflow:hidden;border-radius:999px;--l:0px;--r:0px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--l),#000 calc(100% - var(--r)),transparent)}
+${K} .osk-line > .more-l{--l:24px}
+${K} .osk-line > .more-r{--r:30px}
+${K} .osk-chans{flex:0 0 45%;background:rgba(0,0,0,.4)}
+${K} .osk-picks{flex:1;background:rgba(255,255,255,.06)}
+${K} .osk-picks:empty{background:none}
 ${K} .osk-pick{flex:none;display:flex;align-items:center;padding:0 18px;border-radius:999px;background:${field};font-size:16px;white-space:nowrap}
-${K} .osk-chans{position:absolute;z-index:1;left:4px;bottom:5px;height:36px;display:flex;gap:6px;padding-right:9px;border-right:2px solid rgba(255,255,255,.16);pointer-events:auto;font-family:"Motiva Sans",Arial,Helvetica,sans-serif}
-${K} .osk-chans[hidden]{display:none !important}
-${K} .osk-chan{flex:none;max-width:120px;box-sizing:border-box;display:flex;align-items:center;padding:0 14px;border-radius:999px;background:rgba(0,0,0,.4);font-size:14px;font-weight:700;white-space:nowrap}
+${K} .osk-chan{flex:none;max-width:120px;box-sizing:border-box;display:flex;align-items:center;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.1);font-size:14px;font-weight:700;white-space:nowrap}
 ${K} .osk-chan span{overflow:hidden;text-overflow:ellipsis}
 ${K} .osk-chan *{pointer-events:none}
 ${K} .osk-chan.current{box-shadow:inset 0 0 0 2px currentColor}
@@ -5704,7 +5732,7 @@ ${K} .osk-direct{position:absolute;z-index:1;right:4px;bottom:47px;width:106px;h
 ${K} .osk-direct[hidden]{display:none !important}
 ${K} .osk-direct.on{background:#1a9fff;color:#fff}
 ${K} .osk-echo.compose.direct{border:2px solid #1a9fff}
-${K} .osk-echo.compose.direct .osk-echo-c{display:none}
+${K} .osk-echo.compose.direct:not(.mirror) .osk-echo-c{display:none}
 ${K} .osk-hist{position:absolute;z-index:1;left:4px;right:4px;top:4px;height:36px;display:flex;gap:6px;overflow:hidden;pointer-events:auto;font-family:"Motiva Sans",Arial,Helvetica,sans-serif;color:${t.text ?? "#e6e9ee"}}
 ${K} .osk-hist[hidden]{display:none !important}
 ${K} .osk-hist-chip{flex:none;max-width:240px;display:flex;align-items:center;gap:6px;padding:0 14px;border-radius:999px;background:${field};font-size:14px;white-space:nowrap;overflow:hidden}
@@ -6694,8 +6722,8 @@ ${K} [data-key=" "]:has(> .osk-echo.space:not([hidden])) > .${C.KeyboardKey}{bac
     for (const st of state.styles ?? []) st.remove();
     EC.el?.remove();
     EC.el = null;
-    for (const el of [CM.el, CM.btn, HIST.el, PK.el, CH.el]) el?.remove();
-    CM.el = CM.btn = PK.el = CH.el = null;
+    for (const el of [CM.el, CM.btn, HIST.el, LN.el]) el?.remove();
+    CM.el = CM.btn = LN.el = PK.el = CH.el = null;
     EC.badge?.remove();
     EC.badge = null;
     clearTimeout(EC.markTimer);

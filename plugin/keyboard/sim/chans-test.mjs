@@ -1,4 +1,5 @@
-// deck-swipe: the last three chats left of the word picks (27.12.2026). A tap moves the line in the field to that chat.
+// deck-swipe: under the field, on the left all chats and the last three people, the one used last first; on the right the
+// word picks; each list scrolls on its own (27.12.2026). A tap moves the line in the field to that chat or person.
 // Run (after `pnpm run build`): CHROME=/path/to/chrome node chans-test.mjs   (SHOTS=dir saves pictures)
 import fs from "node:fs";
 import path from "node:path";
@@ -39,6 +40,7 @@ await settle(page);
 async function tapAt(sel) {
   const at = await page.evaluate((sel) => {
     const el = [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width > 0);
+    if (el?.matches(".osk-chan")) el.scrollIntoView({ inline: "center", block: "nearest" });
     const r = el?.getBoundingClientRect();
     return r && { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }, sel);
@@ -61,31 +63,56 @@ const state = () =>
   page.evaluate(() => {
     const el = document.querySelector(".osk-echo.compose");
     const row = document.querySelector(".osk-chans");
-    const [c, p] = [row.getBoundingClientRect(), document.querySelector(".osk-picks").getBoundingClientRect()];
+    const picks = document.querySelector(".osk-picks");
+    const [c, p] = [row.getBoundingClientRect(), picks.getBoundingClientRect()];
     return {
       text: `${el.children[0].textContent}|${el.children[2].textContent}`,
       chan: el.dataset.chan ?? null,
       color: el.style.color,
       row: row.hidden ? null : [...row.children].map((x) => x.textContent).join(","),
-      current: row.querySelector(".current")?.textContent ?? null,
+      people: [...row.querySelectorAll(".person")].map((x) => x.textContent).join(","),
+      peopleColor: row.querySelector(".person")?.style.color ?? null,
+      scroll: row.scrollLeft,
+      pickScroll: picks.scrollLeft,
+      more: [row.classList.contains("more-l"), row.classList.contains("more-r")].join(),
+      current: row.querySelector(".osk-chan.current")?.textContent ?? null,
       picks: document.querySelectorAll(".osk-pick").length,
-      apart: row.hidden || (c.right <= p.left && Math.abs(c.top - p.top) < 2 && Math.abs(c.bottom - p.bottom) < 2),
+      apart: row.hidden || (c.right < p.left && Math.abs(c.top - p.top) < 2 && Math.abs(c.bottom - p.bottom) < 2),
       pickLeft: p.left,
-      pickRight: p.right,
       keyTop: document.querySelector('[data-key="q"]').getBoundingClientRect().top,
     };
   });
+const drag = (sel, dx) =>
+  page.evaluate(
+    (sel, dx) => {
+      const el = document.querySelector(sel);
+      const r = el.getBoundingClientRect();
+      const at = (x) => new Touch({ identifier: 5, target: el, clientX: x, clientY: r.top + 9 });
+      const fire = (type, x) =>
+        el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: type === "touchend" ? [] : [at(x)], targetTouches: [], changedTouches: [at(x)] }));
+      fire("touchstart", r.left + 9);
+      for (let k = 1; k <= 5; k++) fire("touchmove", r.left + 9 + (dx * k) / 5);
+      fire("touchend", r.left + 9 + dx);
+    },
+    sel,
+    dx,
+  );
 
 let s = await state();
-check(s.row === "Trade,Party,Raid", "last chats of the history first, /2 is Trade, the free place gets a usual one", JSON.stringify(s));
+check(
+  s.row === "Trade,Party,Say,Raid,Guild,General,Yell,Battleground,Officer,Raid warning",
+  "every chat is there, the last ones of the history first, /2 is Trade",
+  JSON.stringify(s),
+);
+check(s.scroll === 0 && s.more === "false,true", "the list starts at its beginning and its right edge shows there is more", JSON.stringify(s));
 const keyTop = s.keyTop;
 check(
   (await page.evaluate(() => document.querySelector(".osk-hist-chip i").textContent)) === "Trade",
   "an old line marked 2 reads Trade in the history too",
 );
 check(
-  (await page.evaluate(() => [...document.querySelectorAll(".osk-chan")].map((e) => e.style.color).join(" "))) ===
-    "rgb(255, 192, 192) rgb(170, 170, 255) rgb(255, 127, 0)",
+  (await page.evaluate(() => [...document.querySelectorAll(".osk-chan")].slice(0, 4).map((e) => e.style.color).join(" "))) ===
+    "rgb(255, 192, 192) rgb(170, 170, 255) rgb(255, 255, 255) rgb(255, 127, 0)",
   "each button has its chat's colour",
 );
 await type("/p need a");
@@ -101,8 +128,8 @@ const before = s;
 check(await chat("/2"), "tap Trade");
 s = await state();
 check(
-  s.chan === "Trade" && s.current === "Trade" && s.color === "rgb(255, 192, 192)" && s.text === before.text,
-  "the same line is a Trade line now, the cursor has not moved",
+  s.chan === "Trade" && s.current === "Trade" && s.color === "rgb(255, 192, 192)" && s.text === before.text && s.row === before.row,
+  "the same line is a Trade line now, the cursor and the buttons have not moved",
   JSON.stringify(s),
 );
 check(s.picks === before.picks && s.keyTop === keyTop, "the picks stay, the keys do not jump", JSON.stringify(s));
@@ -110,20 +137,79 @@ if (shots) await page.screenshot({ path: path.join(shots, "chans-trade.png") });
 await chat("/p");
 s = await state();
 check(s.chan === "Party", "and back to Party with one tap", s.chan);
+await chat("/y");
+s = await state();
+check(s.chan === "Yell" && s.row === before.row && s.scroll > 20, "a chat from the far end: the list stays where the finger left it", JSON.stringify(s));
 await chat("/2");
 let clip = await send();
 check(clip === "/2 need a", "it goes out to /2", clip);
 s = await state();
-check(s.chan === "Trade" && s.row === "Trade,Party,Raid", "the next line stays in Trade, the buttons keep their places", JSON.stringify(s));
+check(s.chan === "Trade" && s.row.startsWith("Trade,Party,Say"), "the next line stays in Trade", JSON.stringify(s));
 
 await type("/g gz");
 clip = await send();
 s = await state();
 check(
-  clip === "/g gz" && /Guild/.test(s.row) && /Trade/.test(s.row) && s.row.split(",").length === 3,
-  "a new chat takes one place, the one just used stays",
+  clip === "/g gz" && s.row === "Guild,Trade,Party,Say,Raid,General,Yell,Battleground,Officer,Raid warning" && s.scroll === 0,
+  "the chat a line went to is first now, none is lost",
   JSON.stringify(s),
 );
+
+// ── people: the last three whispered to, among the chats by the time of use (27.12.2026, player report) ──
+check(s.people === "", "nobody whispered to yet: no people", JSON.stringify(s));
+await type("/w mira hi");
+s = await state();
+check(s.chan === "→ mira" && s.text === "hi|", "/w mira leaves the field, her name is on the label", JSON.stringify(s));
+await send();
+await type("/w bob yo");
+await send();
+s = await state();
+check(s.row.startsWith("bob,mira,Guild,Trade,Party") && s.row.split(",").length === 12, "both stand first, the last one before the other", s.row);
+check(s.peopleColor === "rgb(255, 128, 255)", "their names are pink like a whisper", s.peopleColor);
+await chat("/2");
+await type("got a minute");
+check(await tapAt('.osk-chans [data-slash="/w mira"]'), "the text is typed, tap mira");
+s = await state();
+check(
+  s.chan === "→ mira" && s.current === "mira" && s.color === "rgb(255, 128, 255)" && s.text === "got a minute|",
+  "the line is for mira now: her name on the label, no /w in the text",
+  JSON.stringify(s),
+);
+if (shots) await page.screenshot({ path: path.join(shots, "chans-people.png") });
+clip = await send();
+check(clip === "/w mira got a minute", "Enter sends it to mira", clip);
+s = await state();
+check(s.row.startsWith("mira,bob,Guild"), "and she goes first", s.row);
+await chat("/2");
+await type("wts");
+await send();
+s = await state();
+check(s.row.startsWith("Trade,mira,bob,Guild"), "a chat used after a person stands before them", s.row);
+await type("/w verylongnamedperson x");
+await send();
+await type("/w tamsin yo");
+await send();
+await type("/w mira again");
+await send();
+s = await state();
+check(s.people === "mira,tamsin,verylongnamedperson", "three people at most, the oldest leaves, one name once", s.people);
+await type("lo");
+s = await state();
+check(s.picks > 3 && s.picks <= 8, "up to eight words", String(s.picks));
+if (shots) await page.screenshot({ path: path.join(shots, "chans-long.png") });
+const was = s;
+await drag(".osk-chan", -120);
+s = await state();
+check(s.scroll > 80 && s.pickScroll === 0 && s.chan === was.chan && s.more === "true,true", "a drag on the left scrolls the chats only and picks nobody", JSON.stringify(s));
+if (shots) await page.screenshot({ path: path.join(shots, "chans-dragged.png") });
+const left = s.scroll;
+await page.evaluate(() => (document.querySelector(".osk-picks").style.maxWidth = "200px"));
+await drag(".osk-pick", -90);
+s = await state();
+check(s.pickScroll > 50 && s.scroll === left && s.text === was.text, "a drag on the right scrolls the words only", JSON.stringify(s));
+await page.evaluate(() => (document.querySelector(".osk-picks").style.maxWidth = ""));
+await tapAt('[data-key="Escape"]');
+await chat("/2");
 
 // ✕, then a chat: the ✕ is off again
 await type("ok");
@@ -141,13 +227,13 @@ s = await state();
 check(s.chan === "Trade" && s.text === "ok|", "a chat button brings the channel back", JSON.stringify(s));
 await tapAt(".osk-direct");
 s = await state();
-check(s.row === null, "Direct hides the chats", JSON.stringify(s));
+check(s.row === null, "Direct hides the chats and the people", JSON.stringify(s));
 await tapAt(".osk-direct");
 await tapAt('[data-key="Escape"]');
 
 // 255 bytes with the prefix: "/2 " + 252; "/raid " would be three more
 await page.evaluate(async () => {
-  window.__deckSwipeWow.recent[0].ch = { id: "raid", slash: "/raid", label: "Raid", color: "#ff7f00" };
+  window.__deckSwipeWow.row.find((x) => x.ch.id === "raid").ch = { id: "raid", slash: "/raid", label: "Raid", color: "#ff7f00" };
   window.__deckSwipeWow.sticky = { id: "channel", slash: "/2", label: "Trade", color: "#ffc0c0" };
   for (let i = 0; i < 252; i++) window.__sim.vkm.HandleVirtualKeyDown("x", false);
   await new Promise((r) => setTimeout(r, 200));
@@ -164,7 +250,7 @@ await tapAt('[data-key="Escape"]');
 await page.evaluate(() => (window.SteamUIStore.MainRunningApp = { appid: 5, display_name: "Factorio" }));
 await type("a");
 s = await state();
-check(s.row === null && s.pickLeft < 10 * (s.pickRight / 800), "another game: no chats, the picks take the whole row", JSON.stringify(s));
+check(s.row === null && s.pickLeft < 10, "another game: no chats, the picks take the whole row", JSON.stringify(s));
 
 const errs = errors.filter((e, i) => i >= e0 && !/404|Failed to load|Transport|passive event listener|cancel a touchend/.test(e));
 check(errs.length === 0, "no page errors", errs.join("\n"));
