@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import re
 import shutil
 import time
 
@@ -11,6 +12,13 @@ PLUGIN_SETTINGS = "plugin-settings.json"
 TYPING_LOG = "typing-log.jsonl"
 HISTORY = "message-history.json"  # deck-swipe: lines sent from the compose field, newest first
 LOG_MAX = 5 * 1024 * 1024
+
+# deck-swipe: the last people whispered with, from World of Warcraft's own chat log (/chatlog in the game)
+PROC = "/proc"
+CHAT_TAIL = 4 * 1024 * 1024
+PEOPLE_MAX = 10
+WHISPER = re.compile(r"(\d+)/(\d+) (\d+):(\d+):(\d+)\.(\d+)  (?:To ([^:]+)|(?:<[^>]*>)?([^:]+?) whispers): ")
+FULL_NAME = re.compile(r"[^\W\d_][^\s:|\[\]\d-]*[ -][^\W\d_][^\s:|\[\]\d]*")
 
 
 def settings_path(name):
@@ -56,6 +64,54 @@ def remove_all(paths):
     for path in paths:
         ok = remove_quietly(path) and ok
     return ok
+
+
+def chat_log():
+    """The chat log of the running game: Wine shows the game's file in the command line as Z:\\...\\Wow.exe."""
+    try:
+        pids = [p for p in os.listdir(PROC) if p.isdigit()]
+    except OSError:
+        return None
+    for pid in pids:
+        try:
+            with open(os.path.join(PROC, pid, "cmdline"), "rb") as f:
+                exe = f.read(4096).split(b"\0")[0].decode("utf-8", "replace")
+        except OSError:
+            continue  # gone
+        if re.fullmatch(r"[Zz]:\\.*\\wow\w*\.exe", exe, re.IGNORECASE):
+            path = os.path.join(os.path.dirname(exe[2:].replace("\\", "/")), "Logs", "WoWChatLog.txt")
+            if os.path.isfile(path):
+                return path
+    return None
+
+
+def last_people():
+    """[{name, at}], the newest first; at is in ms. The text of a message is never kept."""
+    path = chat_log()
+    if not path:
+        return []
+    try:
+        with open(path, "rb") as f:
+            f.seek(max(0, os.path.getsize(path) - CHAT_TAIL))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return []
+    now = time.time()
+    people = {}
+    for line in reversed(lines):
+        m = WHISPER.match(line)
+        name = m and (m[7] or m[8])
+        if not name or name in people or not FULL_NAME.fullmatch(name):
+            continue
+        month, day, hour, minute, second = map(int, m.groups()[:5])
+        year = time.localtime(now).tm_year  # the log has no year
+        at = time.mktime((year, month, day, hour, minute, second, 0, 0, -1))
+        if at > now + 86400:
+            at = time.mktime((year - 1, month, day, hour, minute, second, 0, 0, -1))
+        people[name] = int(at) * 1000 + int(m[6][:3].ljust(3, "0"))
+        if len(people) == PEOPLE_MAX:
+            break
+    return [{"name": n, "at": at} for n, at in people.items()]
 
 
 def plugin_dir():
@@ -270,6 +326,9 @@ class Plugin:
         async with self._lock():
             data = read_json(settings_path(HISTORY))
             return data if isinstance(data, dict) else {}
+
+    async def load_people(self):
+        return await asyncio.to_thread(last_people)
 
     async def save_history(self, payload):
         async with self._lock():

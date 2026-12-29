@@ -140,11 +140,15 @@ check(f?.chan === "Party", "after one yelled line it is back to Party", f?.chan)
 await escape();
 
 // ── whisper with a name, raid orange, a command as typed ────────────
-await keys("/w Bob hey");
+await keys("/w Bob Stone hey");
 f = await field();
-check(f?.text === "hey" && f?.chan === "→ Bob" && f?.color === "rgb(255, 128, 255)", "/w Bob: whisper to Bob, pink", JSON.stringify(f));
+check(
+  f?.text === "hey" && f?.chan === "→ Bob Stone" && f?.color === "rgb(255, 128, 255)",
+  "/w Bob Stone: whisper to Bob, pink",
+  JSON.stringify(f),
+);
 out = await enter();
-check(out.clip === "/w Bob hey", "whisper goes out to Bob", out.clip);
+check(out.clip === "/w Bob Stone hey", "whisper goes out to Bob", out.clip);
 await keys("/raid go");
 f = await field();
 check(f?.chan === "Raid" && f?.color === "rgb(255, 127, 0)", "/raid: orange", `${f?.chan} ${f?.color}`);
@@ -251,18 +255,18 @@ let h = await strip();
 check(h?.above === true, "the history strip sits above the field", JSON.stringify(h));
 check(h?.chips[0]?.[1] === "yo" && h?.chips[0]?.[0] === "Say", "newest line first, with its channel", JSON.stringify(h?.chips.slice(0, 3)));
 check(
-  h?.chips.some(([c, t]) => c === "→ Bob" && t === "hey") && h?.chips.some(([c, t]) => c === "Command" && t === "/reload"),
+  h?.chips.some(([c, t]) => c === "→ Bob Stone" && t === "hey") && h?.chips.some(([c, t]) => c === "Command" && t === "/reload"),
   "whispers and commands are in it too",
   JSON.stringify(h?.chips),
 );
 check(h?.chips.at(-1)?.[1] === "old line", "lines from earlier sessions come after this session's", JSON.stringify(h?.chips.at(-1)));
 check(h?.chips.filter(([, t]) => t === "hi").length === 1, "one chip per line, however often it went out", JSON.stringify(h?.chips));
-const bob = h.chips.findIndex(([c]) => c === "→ Bob");
+const bob = h.chips.findIndex(([c]) => c === "→ Bob Stone");
 await touchChip(bob);
 f = await field();
-check(f?.text === "hey" && f?.chan === "→ Bob", "a tap puts the line back in the field, in its channel", JSON.stringify(f));
+check(f?.text === "hey" && f?.chan === "→ Bob Stone", "a tap puts the line back in the field, in its channel", JSON.stringify(f));
 out = await enter();
-check(out.clip === "/w Bob hey", "and it goes out again from there", out.clip);
+check(out.clip === "/w Bob Stone hey", "and it goes out again from there", out.clip);
 h = await strip();
 check(h?.chips[0]?.[1] === "hey", "a line sent again moves to the front", JSON.stringify(h?.chips.slice(0, 2)));
 for (const w of [

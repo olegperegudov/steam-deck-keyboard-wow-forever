@@ -1,5 +1,5 @@
 (() => {
-  const VERSION = 59;
+  const VERSION = 60;
   const prior = window.__oskTrackpadFix;
   if (prior?.version === VERSION && (!prior.stopped || prior.unsupported)) return prior.status();
   window.__oskTrackpadFix?.stop?.();
@@ -1445,7 +1445,11 @@
   const wowLine = (text) => (WOW.raw || wowCommand(text) ? text : `${wowChan().slash} ${text}`);
   const wowBytes = (text = CM.text) => new TextEncoder().encode(wowLine(text)).length;
 
-  // "/p " (or "/w Name ") at the start of the field becomes the channel and leaves the field
+  // A name in WoW Forever has two parts, "Name Surname" or "Name-Surname"; the game itself splits a pasted "/w Name Surname
+  // text" the same way. Up to v59 the first word alone was taken for the name (29.12.2026, player report).
+  const person = (name) => ({ ...WOW_CHANNELS.w, slash: `/w ${name}`, label: `→ ${name}` });
+
+  // "/p " (or "/w Name Surname ") at the start of the field becomes the channel and leaves the field
   function takeChannel() {
     const m = /^\/(\S+) /.exec(CM.text);
     if (!m) return;
@@ -1454,9 +1458,9 @@
     if (!ch) return;
     let head = m[0];
     if (ch.whisper) {
-      const w = /^\/\S+ +(\S+) /.exec(CM.text);
+      const w = /^\/\S+ +([^\s-]+(?:-| +)[^\s-]+) /.exec(CM.text);
       if (!w) return;
-      ch = { ...ch, slash: `/w ${w[1]}`, label: `→ ${w[1]}` };
+      ch = person(w[1].replace(/ +/, " "));
       head = w[0];
     }
     const n = Array.from(head).length;
@@ -1480,10 +1484,13 @@
   // deck-swipe: the row under the field is two lists, each scrolls on its own (27.12.2026, player report): on the left every
   // chat and the last three people whispered to, the one used last goes first; on the right the word picks. A tap moves
   // the line in the field to that chat or person, the text and the cursor stay. The order changes only when a line goes
-  // out, so no button runs away from the finger.
+  // out or the game's chat log has a new whisper, so no button runs away from the finger.
+  // People also come from that log (29.12.2026, player report): a whisper answered by a click on the name in the game never
+  // passes the name through here. The ✕ on a person takes them off until a newer whisper; HIST.gone keeps the time.
   const PEOPLE_MAX = 3;
   const CH = { el: null, shown: null };
   const LN = { el: null }; // the row itself
+  const PERSON_X = 36; // the ✕ at the right end of a person's button, px
   const ALL_CHATS = [
     SAY,
     ...["p", "raid", "g"].map((n) => WOW_CHANNELS[n]),
@@ -1492,7 +1499,7 @@
     ...["y", "bg", "o", "rw"].map((n) => WOW_CHANNELS[n]),
   ];
   const sameSlash = (a, b) => a.toLowerCase() === b.toLowerCase();
-  const isPerson = (ch) => /^\/w \S/.test(ch.slash);
+  const isPerson = (ch) => /^\/w \S+[ -]\S/.test(ch.slash);
 
   // [{ ch, used }]: used is the time of a line sent from here; below zero, the place in the saved history; then the rest
   function chatRow() {
@@ -1502,7 +1509,7 @@
       if (!row.some((x) => sameSlash(x.ch.slash, ch.slash))) row.push({ ch, used });
     };
     (histLists().wow ?? []).forEach(({ chan: c }, i) => {
-      if (!c || (c.id === "whisper" && !isPerson(c))) return;
+      if (!c || (c.id === "whisper" && (!isPerson(c) || HIST.gone[c.slash.toLowerCase()]))) return;
       add(c.id === "channel" ? numbered(c.slash.slice(1)) : c, -1 - i);
     });
     ALL_CHATS.forEach((ch, i) => add(ch, -1e6 - i));
@@ -1520,11 +1527,57 @@
   function chanUsed(ch) {
     if (settings.privateMode) return;
     if (ch.id === "whisper" && !isPerson(ch)) return; // "/r": the game knows who that is, the keyboard does not
+    delete HIST.gone[ch.slash.toLowerCase()];
     const row = chatRow();
     let slot = row.find((x) => sameSlash(x.ch.slash, ch.slash));
     if (!slot) row.push((slot = { ch }));
     slot.used = Math.max(Date.now(), row.reduce((m, x) => Math.max(m, x.used ?? 0), 0) + 1);
     sortRow();
+  }
+
+  const PEOPLE_ASK_MS = 4000;
+  const rowOrder = () =>
+    chatRow()
+      .map((x) => x.ch.slash)
+      .join("|");
+
+  // the last people from the game's chat log (main.py load_people): [{ name, at }]
+  function askPeople() {
+    const ask = window.__deckSwipeHost?.loadPeople;
+    const now = performance.now();
+    if (!ask || settings.privateMode || now - (CH.askedAt ?? -1e9) < PEOPLE_ASK_MS) return;
+    CH.askedAt = now;
+    Promise.resolve(ask()).then(peopleSeen).catch(note);
+  }
+
+  function peopleSeen(list) {
+    if (state.stopped || settings.privateMode || !Array.isArray(list)) return;
+    const row = chatRow();
+    if (!HIST.merged) return; // who was taken off is not known yet
+    const before = rowOrder();
+    for (const { name, at } of list) {
+      const ch = person(name);
+      const id = ch.slash.toLowerCase();
+      if (!isPerson(ch) || HIST.gone[id] >= at) continue;
+      delete HIST.gone[id];
+      const slot = row.find((x) => sameSlash(x.ch.slash, ch.slash));
+      if (!slot) row.push({ ch, used: at });
+      else if (at > slot.used) slot.used = at;
+    }
+    sortRow();
+    if (rowOrder() !== before) scheduleEcho();
+  }
+
+  function personDrop(slash) {
+    HIST.gone[slash.toLowerCase()] = Date.now();
+    HIST.gone = Object.fromEntries(
+      Object.entries(HIST.gone)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, GONE_MAX),
+    );
+    WOW.row = chatRow().filter((x) => x.ch.slash !== slash);
+    histSave();
+    scheduleEcho();
   }
 
   function chanPick(slash) {
@@ -1557,6 +1610,7 @@
     const on = wowApp() && !CM.direct;
     const now = !on || WOW.raw || wowCommand(CM.text) ? "" : wowChan().slash;
     const list = on ? chatRow() : [];
+    if (on) askPeople();
     const el = rowPart(CH, "osk-chans", line);
     if (el.hidden === on) el.hidden = !on;
     const order = list.map((x) => x.ch.slash).join("|");
@@ -1626,6 +1680,8 @@
     shown: null,
     saveTimer: null,
   });
+  HIST.gone ??= {}; // "/w name" in small letters -> when their ✕ was tapped; a window kept from v59 has no such list
+  const GONE_MAX = 50;
   const histKey = () => (wowApp() ? "wow" : "other");
   const histOk = (x) => x && typeof x.text === "string" && x.text.trim() !== "";
 
@@ -1636,6 +1692,7 @@
       HIST.merged = true;
       for (const k of ["wow", "other"])
         if (Array.isArray(d[k])) HIST.lists[k] = [...HIST.lists[k], ...d[k].filter(histOk)].slice(0, HIST_MAX);
+      if (d.gone && typeof d.gone === "object") HIST.gone = { ...d.gone, ...HIST.gone };
       HIST.shown = null;
     }
     return HIST.lists;
@@ -1645,7 +1702,7 @@
     clearTimeout(HIST.saveTimer);
     HIST.saveTimer = setTimeout(() => {
       if (!histLists() || !HIST.merged) return histSave(); // never write over a saved list not read yet
-      Promise.resolve(window.__deckSwipeHost?.saveHistory?.(HIST.lists)).catch(note);
+      Promise.resolve(window.__deckSwipeHost?.saveHistory?.({ ...HIST.lists, gone: HIST.gone })).catch(note);
     }, 1000);
   }
 
@@ -5131,7 +5188,9 @@
             moved: false,
             chip: cm.target.closest(".osk-hist-chip, .osk-pick, .osk-chan"),
           };
-          HIST.drag.chip?.classList.add("press");
+          const chip = HIST.drag.chip;
+          HIST.drag.drop = !!chip?.matches(".person") && cm.clientX > chip.getBoundingClientRect().right - PERSON_X * zf;
+          chip?.classList.add(HIST.drag.drop ? "press-x" : "press");
           SW.touch = null;
           SW.touchTap = null;
           // a pick swaps the last swiped word, so the tracker must keep it, and a chat leaves the text alone; a history
@@ -5228,17 +5287,18 @@
             const dx = (ht.clientX - d.x) / zf;
             if (Math.abs(dx) > 8 && !d.moved) {
               d.moved = true;
-              d.chip?.classList.remove("press");
+              d.chip?.classList.remove("press", "press-x");
             }
             if (d.moved) {
               d.el.scrollLeft = d.scroll - dx;
               if (d.el !== HIST.el) fadeEdges(d.el);
             }
           } else {
-            d.chip?.classList.remove("press");
+            d.chip?.classList.remove("press", "press-x");
             HIST.drag = null;
             if (e.type === "touchend" && !d.moved && d.chip) {
               if (d.chip.dataset.w) pickWord(kb, d.chip.dataset.w);
+              else if (d.drop) personDrop(d.chip.dataset.slash);
               else if (d.chip.dataset.slash) chanPick(d.chip.dataset.slash);
               else histPick(Number(d.chip.dataset.i));
             }
@@ -5728,6 +5788,9 @@ ${K} .osk-chan{flex:none;max-width:120px;box-sizing:border-box;display:flex;alig
 ${K} .osk-chan span{overflow:hidden;text-overflow:ellipsis}
 ${K} .osk-chan *{pointer-events:none}
 ${K} .osk-chan.current{box-shadow:inset 0 0 0 2px currentColor}
+${K} .osk-chan.person{max-width:210px;padding-right:0}
+${K} .osk-chan.person::after{content:"✕";flex:none;width:${PERSON_X}px;height:100%;margin-left:8px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-left:1px solid rgba(255,255,255,.18);border-radius:0 999px 999px 0;color:#fff;opacity:.75;font-size:13px}
+${K} .osk-chan.person.press-x::after{background:#d9363e;opacity:1}
 ${K} .osk-chan.press{background:#1a9fff;color:#fff !important}
 ${K} .osk-pick *{pointer-events:none}
 ${K} .osk-pick.current{box-shadow:inset 0 0 0 2px #1a9fff}

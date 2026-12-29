@@ -20,7 +20,12 @@ await page.evaluate(read("swipe/words.js") + "\n;\n" + read("swipe/engine.js"));
 const e0 = errors.length;
 await page.evaluate(() => {
   navigator.clipboard.writeText = async (t) => void (window.__clip = t);
-  window.__deckSwipeHost = { waitClipboard: async () => true, saveHistory: async () => true };
+  window.__people = [];
+  window.__deckSwipeHost = {
+    waitClipboard: async () => true,
+    saveHistory: async (p) => !!(window.__saved = JSON.parse(JSON.stringify(p))),
+    loadPeople: async () => window.__people,
+  };
   // "2" is how a trade line was labelled before v55
   window.__deckSwipeHistoryData = {
     wow: [
@@ -178,46 +183,46 @@ check(
 
 // ── people: the last three whispered to, among the chats by the time of use (27.12.2026, player report) ──
 check(s.people === "", "nobody whispered to yet: no people", JSON.stringify(s));
-await type("/w mira hi");
+await type("/w mira dell hi");
 s = await state();
-check(s.chan === "→ mira" && s.text === "hi|", "/w mira leaves the field, her name is on the label", JSON.stringify(s));
+check(s.chan === "→ mira dell" && s.text === "hi|", "/w mira dell leaves the field, her name is on the label", JSON.stringify(s));
 await send();
-await type("/w bob yo");
+await type("/w bob stone yo");
 await send();
 s = await state();
 check(
-  s.row.startsWith("bob,mira,Guild,Trade,Party") && s.row.split(",").length === 12,
+  s.row.startsWith("bob stone,mira dell,Guild,Trade,Party") && s.row.split(",").length === 12,
   "both stand first, the last one before the other",
   s.row,
 );
 check(s.peopleColor === "rgb(255, 128, 255)", "their names are pink like a whisper", s.peopleColor);
 await chat("/2");
 await type("got a minute");
-check(await tapAt('.osk-chans [data-slash="/w mira"]'), "the text is typed, tap mira");
+check(await tapAt('.osk-chans [data-slash="/w mira dell"]'), "the text is typed, tap mira dell");
 s = await state();
 check(
-  s.chan === "→ mira" && s.current === "mira" && s.color === "rgb(255, 128, 255)" && s.text === "got a minute|",
-  "the line is for mira now: her name on the label, no /w in the text",
+  s.chan === "→ mira dell" && s.current === "mira dell" && s.color === "rgb(255, 128, 255)" && s.text === "got a minute|",
+  "the line is for mira dell now: her name on the label, no /w in the text",
   JSON.stringify(s),
 );
 if (shots) await page.screenshot({ path: path.join(shots, "chans-people.png") });
 clip = await send();
-check(clip === "/w mira got a minute", "Enter sends it to mira", clip);
+check(clip === "/w mira dell got a minute", "Enter sends it to mira dell", clip);
 s = await state();
-check(s.row.startsWith("mira,bob,Guild"), "and she goes first", s.row);
+check(s.row.startsWith("mira dell,bob stone,Guild"), "and she goes first", s.row);
 await chat("/2");
 await type("wts");
 await send();
 s = await state();
-check(s.row.startsWith("Trade,mira,bob,Guild"), "a chat used after a person stands before them", s.row);
-await type("/w verylongnamedperson x");
+check(s.row.startsWith("Trade,mira dell,bob stone,Guild"), "a chat used after a person stands before them", s.row);
+await type("/w verylongname personson x");
 await send();
-await type("/w tamsin yo");
+await type("/w tamsin reed yo");
 await send();
-await type("/w mira again");
+await type("/w mira dell again");
 await send();
 s = await state();
-check(s.people === "mira,tamsin,verylongnamedperson", "three people at most, the oldest leaves, one name once", s.people);
+check(s.people === "mira dell,tamsin reed,verylongname personson", "three people at most, the oldest leaves, one name once", s.people);
 await type("lo");
 s = await state();
 check(s.picks > 3 && s.picks <= 8, "up to eight words", String(s.picks));
@@ -237,6 +242,64 @@ await drag(".osk-pick", -90);
 s = await state();
 check(s.pickScroll > 50 && s.scroll === left && s.text === was.text, "a drag on the right scrolls the words only", JSON.stringify(s));
 await page.evaluate(() => (document.querySelector(".osk-picks").style.maxWidth = ""));
+await tapAt('[data-key="Escape"]');
+await chat("/2");
+
+// ── people from the game's chat log, and the ✕ on a person (29.12.2026, player report) ──
+const peopleLog = async (list) => {
+  await page.evaluate((list) => {
+    window.__people = list.map(([name, ago]) => ({ name, at: Date.now() - ago }));
+  }, list);
+  await sleep(4200); // asked for again no sooner than this
+  await type("a");
+  await tapAt('[data-key="Backspace"]');
+  await sleep(200);
+  return state();
+};
+const cross = async (slash) => {
+  const at = await page.evaluate((slash) => {
+    const el = [...document.querySelectorAll(".osk-chan")].find((e) => e.dataset.slash === slash);
+    el?.scrollIntoView({ inline: "center", block: "nearest" });
+    const r = el?.getBoundingClientRect();
+    return r && { x: r.right - 14, y: r.top + r.height / 2 };
+  }, slash);
+  if (!at) return;
+  await page.touchscreen.tap(at.x, at.y);
+  await sleep(200);
+};
+s = await peopleLog([["Corin Ashdown", -500]]);
+check(
+  s.people === "Corin Ashdown,mira dell,tamsin reed",
+  "someone answered by a click on the name comes from the chat log, first",
+  s.people,
+);
+if (shots) await page.screenshot({ path: path.join(shots, "chans-log.png") });
+await type("so");
+await chat("/w Corin Ashdown");
+s = await state();
+check(s.chan === "→ Corin Ashdown" && s.text === "so|", "a tap on the name writes to that person", JSON.stringify(s));
+clip = await send();
+check(clip === "/w Corin Ashdown so", "both parts of the name go out", clip);
+await chat("/2");
+await type("wts");
+await cross("/w mira dell");
+s = await state();
+check(
+  !s.people.includes("mira dell") && s.people.includes("Corin Ashdown") && s.chan === "Trade" && s.text === "wts|",
+  "the ✕ on a person takes them off the list, the line and its chat stay",
+  JSON.stringify(s),
+);
+await cross("/w Corin Ashdown");
+s = await peopleLog([
+  ["Corin Ashdown", 60000],
+  ["mira dell", 60000],
+]);
+check(!/Corin|mira/.test(s.people), "an older line in the log does not bring them back", s.people);
+await sleep(1200);
+const saved = await page.evaluate(() => window.__saved);
+check(Object.keys(saved?.gone ?? {}).length === 2, "who was taken off is saved, for after a restart", JSON.stringify(saved?.gone));
+s = await peopleLog([["mira dell", -500]]);
+check(s.people.startsWith("mira dell"), "a new whisper does", s.people);
 await tapAt('[data-key="Escape"]');
 await chat("/2");
 

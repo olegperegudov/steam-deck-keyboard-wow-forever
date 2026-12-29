@@ -1,13 +1,13 @@
 {
-  "tested": "2026-12-28",
+  "tested": "2026-12-29",
   "files": {
     "plugin.json": "77b08454c724ef1fb0e29269fea7a6bb033cc321f2bc44c6850c1df468d5588b",
-    "main.py": "0dc11bbd12b262bd08865ec41833d6680f68727233ca6e27e93d7cfa6b4b6d9a",
+    "main.py": "e2bbce0a75ce7122917a00eb2dd73e3511e8be812fa2f7089c4adb47bf0342b2",
     "clipwait.py": "73857f9769a0341f4575dc902a6deeae790bfc3cd78d4c9c6e056f2fb4677bab",
     "nestclip.py": "5584ca53e4d8d00a9d64ffac90a4f151f07b1cac89c5b8b5c20bde073145c6c3",
-    "dist/index.js": "e23bcc613084898e1958e97d4d978a1877bd4e0ca9e9b51e299abcdac11e3736",
-    "dist/keyboard/manifest.json": "4d6c24c743cd56212e83bb89d696c11fa2b231542caaa2d33631aab679367dd8",
-    "dist/keyboard/patch.js": "087ea6a2cdd3355c21db755e9b330baeaa209a95ccd9aa8706d4cc1cb7eb62e1",
+    "dist/index.js": "c8e5427e6dcffe501ba88f4f9b9112118938b86fed1a5deb134649f78f3a572f",
+    "dist/keyboard/manifest.json": "c6bb64abdfd4630d23bade84af410141b17f42a71024d2b790711aad2a409552",
+    "dist/keyboard/patch.js": "8b30205b3d55d827f525c930c4ce602645eb9149defc5414aef376c60e1758be",
     "dist/keyboard/modes.js": "00cc3aabcd61606aa6db6772e67a9a6eca6f3f2a8c6a2e6e814a5d8117fc45a2",
     "dist/keyboard/swipe/engine.js": "8063fc9843dee890b623a0f0b18ca867a52b7a3c90287e20b573310a7c9c0209",
     "dist/keyboard/swipe/words.js": "25a85c2290bd830e296f80fe2bf3b06a26f3aafdd8736b11e1d7eb2c77a4203c",

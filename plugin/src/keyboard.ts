@@ -45,6 +45,7 @@ const setEnabledBackend = callable<[enabled: boolean], boolean>("set_enabled");
 const waitClipboard = callable<[text: string, appid: number, timeoutMs: number], boolean>("wait_clipboard");
 const nestedClipboard = callable<[text: string, appid: number], boolean>("nested_clipboard");
 const loadHistory = callable<[], Record<string, unknown>>("load_history");
+const loadPeople = callable<[], { name: string; at: number }[]>("load_people");
 const saveHistory = callable<[payload: Record<string, unknown>], boolean>("save_history");
 
 const FILES = ["swipe/words.js", "swipe/lm.js", "swipe/engine.js", "swipe/graph.js", "swipe/nn.js", "modes.js", "patch.js"] as const;
@@ -133,6 +134,7 @@ async function inject(gen: number): Promise<string | null> {
     waitClipboard: (text: string, appid: number) => waitClipboard(text, appid, 1500),
     nestedClipboard: (text: string, appid: number) => nestedClipboard(text, appid),
     saveHistory: (payload: Record<string, unknown>) => saveHistory(payload),
+    loadPeople: () => loadPeople(),
   };
   // the sent-lines history, read once per Steam session; the keyboard picks it up on its next render
   const hg = g as unknown as Record<string, unknown>;

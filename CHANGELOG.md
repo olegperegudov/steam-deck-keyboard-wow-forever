@@ -4,6 +4,15 @@ What changed for you in every version, newest first. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- **People you whispered with in the game appear in the list too**, not only those you wrote to with `/w` from the keyboard. Their names come from the game's own chat log: type `/chatlog` in the game after you log in. The game writes that file in portions, so a name can come late.
+- **✕ on a person** takes them off the list. They come back with the next whisper. A tap on the name still writes to them.
+
+### Fixed
+
+- **Names of two parts**: `/w Name Surname` kept only the first part on the pink button, so the next line to that person went nowhere.
+
 ## [1.1.0] - 2026-12-28
 
 ### Added

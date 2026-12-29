@@ -5,6 +5,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 
 sys.dont_write_bytecode = True
 work = tempfile.mkdtemp(prefix="vaportype-backend-")
@@ -227,6 +228,33 @@ async def history():
     check("forget everything takes the history too", await p.load_history() == {})
 
 
+# the last people whispered with, from the game's own chat log
+async def people():
+    game = os.path.join(work, "World of Warcraft", "_forever_")
+    log = os.path.join(game, "Logs", "WoWChatLog.txt")
+    proc = os.path.join(work, "proc")
+    write(os.path.join(proc, "77", "cmdline"), "Z:" + game.replace("/", "\\") + "\\Wow.exe\0-launch\0")
+    p = main.Plugin()
+    main.PROC = proc
+    check("no chat log: nobody", await p.load_people() == [])
+    day = time.strftime("%m/%d")
+    write(
+        log,
+        f"{day} 00:00:01.000  Corin Ashdown whispers: hi\n"
+        f"{day} 00:00:02.500  To Lena Marsh: To Fake Name: secret\n"
+        f"{day} 00:00:03.000  [2. Trade] Bob Stone: To Fake Name: buy, he whispers: no\n"
+        f"{day} 00:00:04.000  Bob Stone says: Jane Doe whispers: x\n"
+        f"{day} 00:00:05.000  <Away>Corin Ashdown whispers: again\n"
+        f"{day} 00:00:06.000  To |Kq1|k: battle.net friend\n",
+    )
+    got = await p.load_people()
+    check("both directions, the newest first, one name once", [x["name"] for x in got] == ["Corin Ashdown", "Lena Marsh"], str(got))
+    check("with the time of the last line", got and got[0]["at"] - got[1]["at"] == 2500, str(got))
+    check("and nothing of the messages", "secret" not in json.dumps(got) and all(set(x) == {"name", "at"} for x in got))
+    main.PROC = os.path.join(work, "nothing")
+    check("no game running: nobody", await p.load_people() == [])
+
+
 # language packs: whatever lies in swipe/langs is handed to the keyboard; a broken pack is left out
 async def languages():
     langs = os.path.join(work, "plugin", "dist", "keyboard", "swipe", "langs")
@@ -263,6 +291,7 @@ async def migration():
 
 asyncio.run(run())
 asyncio.run(history())
+asyncio.run(people())
 asyncio.run(languages())
 asyncio.run(migration())
 shutil.rmtree(work, ignore_errors=True)

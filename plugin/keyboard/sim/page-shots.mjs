@@ -38,7 +38,7 @@ for (const [name, slash, line] of [
   ["raid", "/raid", "need one healer"],
   ["yell", "/y", "dragon at the gate"],
   ["guild", "/g", "gz"],
-  ["whisper", "/w mira", "got a minute"],
+  ["whisper", "/w mira dell", "got a minute"],
 ]) {
   await type(`${slash} ${line}`);
   await shot(`chan-${name}`, await field());

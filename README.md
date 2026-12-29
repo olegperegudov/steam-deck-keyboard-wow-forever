@@ -59,7 +59,7 @@ Start a line the way you do in the game. The channel moves to a label on the lef
 | `/raid` | ![Raid line, orange](docs/pictures/chan-raid.png) |
 | `/y` | ![Yell line, red](docs/pictures/chan-yell.png) |
 | `/g` | ![Guild line, green](docs/pictures/chan-guild.png) |
-| `/w mira` | ![Whisper to Mira, pink](docs/pictures/chan-whisper.png) |
+| `/w mira dell` | ![Whisper to Mira, pink](docs/pictures/chan-whisper.png) |
 
 Say, officer, raid warning, battleground, `/r` and numbered channels like `/2` work too. The keyboard remembers your channel for the next line. Yell and raid warning last for one line only.
 
@@ -73,7 +73,7 @@ All your chats are buttons under the field on the left, each in its own colour. 
 
 Typing `/2` or `/p` at the start of the line does the same.
 
-The last three people you whispered to stand among them, in pink. The chat or person you wrote to last goes first. Drag the list sideways with a finger to see the rest: Say, Party, Raid, Guild, Trade, General, Yell, Battleground, Officer, Raid warning.
+The last three people you whispered with stand among them, in pink. The ✕ on a name takes that person off the list until the next whisper. To see people you answered in the game itself, type `/chatlog` after you log in: the keyboard takes only the names from that file, on your Deck. The game writes it in portions, so a name can come late. The chat or person you wrote to last goes first. Drag the list sideways with a finger to see the rest: Say, Party, Raid, Guild, Trade, General, Yell, Battleground, Officer, Raid warning.
 
 ## Answering a whisper
 
