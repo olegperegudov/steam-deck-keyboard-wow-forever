@@ -4,6 +4,8 @@ What changed for you in every version, newest first. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-29
+
 ### Added
 
 - **People you whispered with in the game appear in the list too**, not only those you wrote to with `/w` from the keyboard. Their names come from the game's own chat log: type `/chatlog` in the game after you log in. The game writes that file in portions, so a name can come late.
